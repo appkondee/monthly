@@ -383,7 +383,7 @@ document.addEventListener("click",e=>{
   const r=e.target.closest(".row");if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 $("dlBtn").onclick=()=>shareFile("บัญชีครู-"+today()+".csv",csv(),"text/csv");
-$("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings,salary:(()=>{try{return JSON.parse(localStorage.getItem("teacher-salary-v1")||"{}").list||[]}catch(e){return[]}})()}),"application/json");
+$("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings,salary:(()=>{try{return JSON.parse(localStorage.getItem("teacher-salary-v1")||"{}")}catch(e){return{}}})()}),"application/json");
 $("rsBtn").onclick=()=>$("rsFile").click();
 $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const o=JSON.parse(await f.text());if(!o||typeof o.months!=="object")throw 0;
@@ -391,7 +391,7 @@ $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
     const old=JSON.stringify({months,settings});
     months={};for(const[k,a]of Object.entries(o.months))if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(a))months[k]=a.filter(x=>x&&x.id&&(x.t==="in"||x.t==="out")&&x.a>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.d));
     settings={budget:Number(o.settings&&o.settings.budget)||0};saveLocal();
-    if(Array.isArray(o.salary))try{localStorage.setItem("teacher-salary-v1",JSON.stringify({list:o.salary}))}catch(e){}close();render();
+    if(o.salary&&typeof o.salary==="object")try{localStorage.setItem("teacher-salary-v1",JSON.stringify(Array.isArray(o.salary)?{list:o.salary}:o.salary))}catch(e){}close();render();
     toast("กู้คืน "+n+" รายการแล้ว",()=>{const p=JSON.parse(old);months=p.months;settings=p.settings;saveLocal();render()});
   }catch(err){toast("ไฟล์นี้ใช้กู้คืนไม่ได้")}};
 $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast("คัดลอกแล้ว วางใน Google Sheets ได้เลย")}catch(e){toast("คัดลอกไม่สำเร็จ")}};
