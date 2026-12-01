@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v4";
+const CACHE = "teacher-ledger-v5";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

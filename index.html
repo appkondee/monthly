@@ -77,7 +77,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 .empty svg{display:block;margin:0 auto 12px}
 h2{font-size:19px;margin:18px 0 8px}
-.cat{display:grid;grid-template-columns:7.5em 1fr auto;align-items:center;gap:10px;padding:6px 0;font-size:15px}
+.cat{display:grid;grid-template-columns:9.5em 1fr auto;align-items:center;gap:10px;padding:6px 0;font-size:15px}
 .cat .b{height:12px;background:var(--pale);border-radius:6px;overflow:hidden}.cat .b i{display:block;height:100%;border-radius:6px}
 .cat .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .trend{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin-top:8px}
@@ -105,6 +105,18 @@ h2{font-size:19px;margin:18px 0 8px}
 .big span{font-size:18px;color:var(--mut)}
 label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{display:inline-flex;align-items:center;gap:6px}
+.chips button i{display:inline-flex}
+.chips button[aria-pressed=true] i{color:inherit!important}
+.grp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grp button{border:2px solid var(--rule);border-radius:16px;min-height:76px;display:flex;align-items:center;gap:12px;padding:10px 14px;font:600 17px Anuphan,sans-serif;text-align:left}
+.grp button[aria-pressed=true]{border-color:var(--ink);background:var(--pale)}
+.gi{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.cl{display:flex;align-items:center;gap:6px}.cl i{display:inline-flex;flex:none}
+.split{height:14px;border-radius:7px;background:#5d6680;overflow:hidden;margin-top:6px}.split i{display:block;height:100%;background:#e4572e}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px;margin-top:8px;color:var(--mut)}
+.sl b{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600;font-size:15px}.sl span:last-child b{justify-content:flex-end}
+.sl .fd svg{color:#e4572e}
 .chips button{border:1px solid var(--rule);border-radius:20px;padding:0 13px;min-height:40px;font-size:14px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .inp{width:100%;height:46px;border:1px solid var(--rule);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
@@ -171,6 +183,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="seg" id="typeSeg"><button type="button" data-t="out" aria-pressed="true" style="flex:1">รายจ่าย</button><button type="button" data-t="in" aria-pressed="false" style="flex:1">รายรับ</button></div>
   <div class="big"><input id="amt" inputmode="decimal" placeholder="0" aria-label="จำนวนเงิน" autocomplete="off"><span>บาท</span></div>
   <label class="f">หมวดหมู่</label>
+  <div class="grp" id="grp"><button type="button" data-g="food"></button><button type="button" data-g="non"></button></div>
+  <label class="f" id="subLbl">ไม่ใช่ของกิน — เลือกหมวดย่อย</label>
   <div class="chips" id="cats"></div>
   <label class="f" for="date">วันที่</label>
   <input class="inp" id="date" type="date" required>
@@ -208,10 +222,39 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 
 <script>
 {
+const ICON={
+food:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M19 3c-2.5 1-4 3.5-4 7h4V3zm0 7v11"/>',
+bag:'<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>',
+fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v6a2 2 0 0 0 4 0V9l-3-3"/>',
+house:'<path d="M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6"/>',
+car:'<path d="M3 16v-3l2-5h14l2 5v3a1 1 0 0 1-1 1h-1M6 17H4a1 1 0 0 1-1-1M9 17h6M3 13h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
+bank:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
+bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
+book:'<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2V5zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8V5z"/>',
+family:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="10" r="2.2"/><path d="M15.5 20a4 4 0 0 1 6-3.6"/>',
+med:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
+umb:'<path d="M3 12a9 9 0 0 1 18 0H3zM12 12v7a2 2 0 0 0 4 0M12 3v0"/>',
+cap:'<path d="M2 9l10-5 10 5-10 5L2 9zM6 11v5c3 2 9 2 12 0v-5M22 9v6"/>',
+gift:'<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C9 8 7 7 7.5 5.3S11 5 12 8zm0 0c3 0 5-1 4.5-2.7S13 5 12 8z"/>',
+cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12h11.4l2-8H6"/>',
+dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.3"/>',
+medal:'<circle cx="12" cy="15" r="6"/><path d="M8 3l4 6 4-6M12 12.5v5M10 15h4"/>',
+star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9L12 3z"/>',
+board:'<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20l2-4M16 20l-2-4M7 9h6M7 12h4"/>',
+refund:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v8"/>',
+grow:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'};
+const svg=(k,sz=20)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||ICON.dots}</svg>`;
+const FOOD="ของกิน";
 const CATS={
- out:[["อาหาร/เครื่องดื่ม","#e4572e"],["เดินทาง/น้ำมัน","#f3a712"],["ผ่อนบ้าน/ค่าเช่า","#6c4ab6"],["ผ่อนรถ","#8d5a97"],["สหกรณ์ออมทรัพย์ครู","#2a9d8f"],["ช.พ.ค./ช.พ.ส.","#457b9d"],["น้ำ ไฟ เน็ต โทรศัพท์","#3a86ff"],["สื่อการสอน/ห้องเรียน","#d11f2f"],["ครอบครัว/บุตร","#ff7aa2"],["รักษาพยาบาล","#06a77d"],["ประกัน/เงินออม","#118ab2"],["อบรม/พัฒนาตนเอง","#7b2cbf"],["ทำบุญ/งานสังคม","#bc6c25"],["ของใช้ในบ้าน","#6d6875"],["อื่นๆ","#8a8f9c"]],
- in:[["เงินเดือน","#1f3fbf"],["เงินวิทยฐานะ","#3a5bd9"],["ค่าตอบแทนพิเศษ","#4361ee"],["สอนพิเศษ/รายได้เสริม","#2a9d8f"],["เงินเบิกคืน","#06a77d"],["ปันผลสหกรณ์","#118ab2"],["อื่นๆ","#8a8f9c"]]};
-const color=(t,c)=>(CATS[t].find(x=>x[0]===c)||[0,"#8a8f9c"])[1];
+ out:[[FOOD,"#e4572e","food"],["เดินทาง/น้ำมัน","#f3a712","fuel"],["ผ่อนบ้าน/ค่าเช่า","#6c4ab6","house"],["ผ่อนรถ","#8d5a97","car"],["สหกรณ์ออมทรัพย์ครู","#2a9d8f","bank"],["ช.พ.ค./ช.พ.ส.","#457b9d","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#3a86ff","bolt"],["สื่อการสอน/ห้องเรียน","#d11f2f","book"],["ครอบครัว/บุตร","#ff7aa2","family"],["รักษาพยาบาล","#06a77d","med"],["ประกัน/เงินออม","#118ab2","umb"],["อบรม/พัฒนาตนเอง","#7b2cbf","cap"],["ทำบุญ/งานสังคม","#bc6c25","gift"],["ของใช้ในบ้าน","#6d6875","cart"],["อื่นๆ","#8a8f9c","dots"]],
+ in:[["เงินเดือน","#1f3fbf","wallet"],["เงินวิทยฐานะ","#3a5bd9","medal"],["ค่าตอบแทนพิเศษ","#4361ee","star"],["สอนพิเศษ/รายได้เสริม","#2a9d8f","board"],["เงินเบิกคืน","#06a77d","refund"],["ปันผลสหกรณ์","#118ab2","grow"],["อื่นๆ","#8a8f9c","dots"]]};
+const NONFOOD=CATS.out.filter(c=>c[0]!==FOOD);
+const OLD={"อาหาร/เครื่องดื่ม":FOOD};
+const meta=(t,c)=>CATS[t].find(x=>x[0]===c)||[c,"#8a8f9c","dots"];
+const color=(t,c)=>meta(t,c)[1];
+const icon=(t,c,sz)=>svg(meta(t,c)[2],sz);
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const fmt=n=>Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:2});
 const pad=n=>String(n).padStart(2,"0");
@@ -228,7 +271,8 @@ let db=null,uid=null,mode="loading",chain={};
 
 /* ---------- storage ---------- */
 const LKEY="teacher-ledger-v1";
-function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");months=o.months||{};settings=o.settings||{budget:0}}catch(e){}}
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");months=o.months||{};settings=o.settings||{budget:0};
+  let ch=false;for(const k in months)for(const x of months[k])if(OLD[x.c]){x.c=OLD[x.c];ch=true}if(ch)saveLocal()}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({months,settings}))}catch(e){}}
 function persist(){saveLocal()}
 function boot(){
@@ -267,7 +311,7 @@ function render(){
 function rowHTML(x,showDate){
   const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",x.n].filter(Boolean).join(" · ");
   const tag=x.cl===1?'<span class="tag">รอเบิก</span>':x.cl===2?'<span class="tag ok">เบิกแล้ว</span>':"";
-  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${c}">${esc(x.c.charAt(0))}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
+  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${c}">${icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
   const q=$("q").value.trim().toLowerCase();
@@ -282,7 +326,13 @@ function bars(a,t){
   const tot=sum(a,t),by={};for(const x of a.filter(x=>x.t===t))by[x.c]=(by[x.c]||0)+Number(x.a);
   const e=Object.entries(by).sort((p,q)=>q[1]-p[1]);if(!e.length)return `<p style="color:var(--mut)">ยังไม่มีข้อมูล</p>`;
   const mx=e[0][1];
-  return e.map(([c,v])=>`<div class="cat"><span>${esc(c)}</span><span class="b"><i style="width:${v/mx*100}%;background:${color(t,c)}"></i></span><span class="v">${fmt(v)} <small style="color:var(--mut)">${(v/tot*100).toFixed(0)}%</small></span></div>`).join("");
+  return e.map(([c,v])=>`<div class="cat"><span class="cl"><i style="color:${color(t,c)}">${icon(t,c,18)}</i>${esc(c)}</span><span class="b"><i style="width:${v/mx*100}%;background:${color(t,c)}"></i></span><span class="v">${fmt(v)} <small style="color:var(--mut)">${(v/tot*100).toFixed(0)}%</small></span></div>`).join("");
+}
+function split(a){
+  const o=sum(a,"out");if(!o)return "";
+  const f=a.filter(x=>x.t==="out"&&x.c===FOOD).reduce((s,x)=>s+Number(x.a),0),n=o-f,p=f/o*100;
+  return `<h2>ของกิน กับ ไม่ใช่ของกิน</h2><div class="split"><i style="width:${p}%"></i></div>
+  <div class="sl"><span><b class="fd">${icon("out",FOOD,18)} ของกิน</b>${fmt(f)} บาท · ${p.toFixed(0)}%</span><span style="text-align:right"><b>${svg("bag",18)} ไม่ใช่ของกิน</b>${fmt(n)} บาท · ${(100-p).toFixed(0)}%</span></div>`;
 }
 function renderSum(a){
   const ms=[5,4,3,2,1,0].map(k=>shift(cur,-k)),vals=ms.map(m=>[sum(items(m),"in"),sum(items(m),"out")]);
@@ -291,7 +341,7 @@ function renderSum(a){
   let tip="";
   if(prevO>0&&o>0){const d=(o-prevO)/prevO*100;tip=`รายจ่ายเดือนนี้${d>=0?"สูงกว่า":"ต่ำกว่า"}เดือนก่อน <b>${Math.abs(d).toFixed(0)}%</b> (${fmt(prevO)} → ${fmt(o)} บาท)`}
   $("p-sum").innerHTML=`${tip?`<div class="note">${tip}</div>`:""}
-  <h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
+  ${split(a)}<h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
   ${days?`<p style="font-size:14px;color:var(--mut)">เฉลี่ยวันที่มีรายจ่าย ${fmt(Math.round(o/days))} บาท/วัน</p>`:""}
   <h2>รายรับตามหมวด</h2>${bars(a,"in")}
   <h2>ย้อนหลัง 6 เดือน</h2>
@@ -316,10 +366,22 @@ function openTx(x){
   $("delBtn").classList.toggle("hide",!x);$("delBtn").textContent="ลบ";
   drawType();open("txSheet");if(!x)setTimeout(()=>$("amt").focus(),250);
 }
+let lastNon=NONFOOD[0][0];
+function drawCats(){
+  const isOut=type==="out",food=isOut&&cat===FOOD,list=isOut?NONFOOD:CATS.in;
+  $("grp").classList.toggle("hide",!isOut);
+  if(isOut){const[g1,g2]=$("grp").children;
+    g1.innerHTML=`<span class="gi" style="background:${color("out",FOOD)}">${svg("food",26)}</span>ของกิน`;
+    g2.innerHTML=`<span class="gi" style="background:#5d6680">${svg("bag",26)}</span>ไม่ใช่ของกิน`;
+    g1.setAttribute("aria-pressed",food);g2.setAttribute("aria-pressed",!food)}
+  $("subLbl").classList.toggle("hide",!isOut||food);
+  $("cats").classList.toggle("hide",food);
+  $("cats").innerHTML=list.map(([c,col,ic])=>`<button type="button" aria-pressed="${c===cat}" data-c="${esc(c)}"><i style="color:${col}">${svg(ic,18)}</i>${esc(c)}</button>`).join("");
+}
 function drawType(){
   for(const b of $("typeSeg").children)b.setAttribute("aria-pressed",b.dataset.t===type);
   if(!CATS[type].some(c=>c[0]===cat))cat=CATS[type][0][0];
-  $("cats").innerHTML=CATS[type].map(([c])=>`<button type="button" aria-pressed="${c===cat}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  drawCats();
   $("claimWrap").classList.toggle("hide",type!=="out");
 }
 function removeItem(ym,id){const a=items(ym),k=a.findIndex(x=>x.id===id);if(k<0)return null;const[r]=a.splice(k,1);months[ym]=a;return r}
@@ -371,7 +433,8 @@ $("setBtn").onclick=openSet;$("setDone").onclick=saveSet;
 $("scrim").onclick=close;$("cancelBtn").onclick=close;
 $("txSheet").onsubmit=save;$("delBtn").onclick=del;
 $("typeSeg").onclick=e=>{const b=e.target.closest("button");if(b){type=b.dataset.t;drawType()}};
-$("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;for(const c of $("cats").children)c.setAttribute("aria-pressed",c===b)}};
+$("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
+$("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
 $("q").oninput=()=>renderList(items(cur));
 $("flt").onclick=e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;for(const c of $("flt").children)c.setAttribute("aria-pressed",c===b);renderList(items(cur))};
