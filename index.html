@@ -234,7 +234,7 @@ function persist(){saveLocal()}
 function boot(){
   mode="local";loadLocal();render();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 }
 async function shareFile(name,text,mime){
   const blob=new Blob([text],{type:mime});

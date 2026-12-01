@@ -138,7 +138,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <h2><span>ตารางวันจ่ายเงินเดือน</span><button class="btn ghost sm" id="schedBtn">แก้ไขวันจ่าย</button></h2>
   <div id="sched"></div>
 </section>
-<p class="status">ข้อมูลเก็บในเครื่องนี้ ใช้ร่วมกับแอพบัญชีครู · สำรองข้อมูลได้ที่หน้าตั้งค่าของแอพ</p>
+<p class="status">ข้อมูลเก็บในเครื่องนี้ ใช้ร่วมกับแอพบัญชีครู · สำรองข้อมูลได้ที่หน้าตั้งค่าของแอพ · เวอร์ชัน 2 รอบ (1 ธ.ค. 69)</p>
 </div>
 
 <button class="add" id="addBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>เงินเดือนเข้าแล้ว</button>
@@ -322,7 +322,7 @@ $("prev").onclick=()=>{year--;render()};$("next").onclick=()=>{year++;render()};
 $("list").onclick=e=>{const b=e.target.closest(".rc");if(b)open(b.dataset.m,+b.dataset.r)};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 window.addEventListener("pageshow",e=>{if(e.persisted){load();render()}});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 load();render();
 }
 </script>
