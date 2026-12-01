@@ -37,6 +37,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .top h1{font-size:17px;margin:0;font-weight:600;opacity:.92}
 .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff}
 .ico:hover{background:#ffffff1f}
+.top h1{flex:1}.pay{color:#fff;text-decoration:none;font-size:14px;font-weight:600;background:#ffffff26;border-radius:20px;padding:0 14px;min-height:36px;display:inline-flex;align-items:center;white-space:nowrap}
 .mon{display:flex;align-items:center;justify-content:center;gap:4px;margin:6px 0 2px}
 .mon b{font:600 17px Anuphan,sans-serif;min-width:9em;text-align:center}
 .bal{text-align:center;margin:8px 0 14px}
@@ -125,6 +126,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 <header class="cover">
   <div class="top">
     <h1>บัญชีรายรับรายจ่ายครู</h1>
+    <a class="pay" href="salary.html">เงินเดือน</a>
     <button class="ico" id="setBtn" aria-label="ตั้งค่า"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="mon">
@@ -381,19 +383,21 @@ document.addEventListener("click",e=>{
   const r=e.target.closest(".row");if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 $("dlBtn").onclick=()=>shareFile("บัญชีครู-"+today()+".csv",csv(),"text/csv");
-$("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings}),"application/json");
+$("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings,salary:(()=>{try{return JSON.parse(localStorage.getItem("teacher-salary-v1")||"{}").list||[]}catch(e){return[]}})()}),"application/json");
 $("rsBtn").onclick=()=>$("rsFile").click();
 $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const o=JSON.parse(await f.text());if(!o||typeof o.months!=="object")throw 0;
     const n=Object.values(o.months).reduce((s,a)=>s+(Array.isArray(a)?a.length:0),0);
     const old=JSON.stringify({months,settings});
     months={};for(const[k,a]of Object.entries(o.months))if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(a))months[k]=a.filter(x=>x&&x.id&&(x.t==="in"||x.t==="out")&&x.a>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.d));
-    settings={budget:Number(o.settings&&o.settings.budget)||0};saveLocal();close();render();
+    settings={budget:Number(o.settings&&o.settings.budget)||0};saveLocal();
+    if(Array.isArray(o.salary))try{localStorage.setItem("teacher-salary-v1",JSON.stringify({list:o.salary}))}catch(e){}close();render();
     toast("กู้คืน "+n+" รายการแล้ว",()=>{const p=JSON.parse(old);months=p.months;settings=p.settings;saveLocal();render()});
   }catch(err){toast("ไฟล์นี้ใช้กู้คืนไม่ได้")}};
 $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast("คัดลอกแล้ว วางใน Google Sheets ได้เลย")}catch(e){toast("คัดลอกไม่สำเร็จ")}};
 
 render();boot();
+window.addEventListener("pageshow",e=>{if(e.persisted){loadLocal();render()}});
 }
 </script>
 </body>
