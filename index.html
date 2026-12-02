@@ -104,6 +104,7 @@ h2{font-size:19px;margin:18px 0 8px}
 .big input{border:0;background:none;font:700 38px Anuphan,sans-serif;width:100%;padding:4px 0;outline:none}
 .big span{font-size:18px;color:var(--mut)}
 label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
+.dt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{display:inline-flex;align-items:center;gap:6px}
 .chips button i{display:inline-flex}
@@ -186,8 +187,10 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="grp" id="grp"><button type="button" data-g="food"></button><button type="button" data-g="non"></button></div>
   <label class="f" id="subLbl">ไม่ใช่ของกิน — เลือกหมวดย่อย</label>
   <div class="chips" id="cats"></div>
-  <label class="f" for="date">วันที่</label>
-  <input class="inp" id="date" type="date" required>
+  <div class="dt">
+    <div><label class="f" for="date">วันที่</label><input class="inp" id="date" type="date" required></div>
+    <div><label class="f" for="time">เวลา</label><input class="inp" id="time" type="time"></div>
+  </div>
   <label class="f" for="note">บันทึกเพิ่มเติม</label>
   <input class="inp" id="note" maxlength="120" placeholder="เช่น ซื้อกระดาษ A4 ทำใบงาน ม.1">
   <label class="chk" id="claimWrap"><input type="checkbox" id="claim"><span>เบิกคืนได้<small>เช่น ค่ารักษาพยาบาล ค่าเล่าเรียนบุตร ค่าเดินทางไปราชการ — จะแสดงในแท็บ “รอเบิกคืน”</small></span></label>
@@ -260,6 +263,8 @@ const fmt=n=>Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:2});
 const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const ymOf=d=>d.slice(0,7);
+const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
+const tmOf=x=>{if(/^\d{2}:\d{2}$/.test(x.tm||""))return x.tm;if(x.ts>1e12){const d=new Date(x.ts);if(d.getFullYear()>2000)return pad(d.getHours())+":"+pad(d.getMinutes())}return ""};
 const shift=(ym,k)=>{let[y,m]=ym.split("-").map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+pad(m)};
 const monName=(ym,long=true)=>{const[y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("th-TH",long?{month:"long",year:"numeric"}:{month:"short"})};
 const $=id=>document.getElementById(id);
@@ -309,14 +314,14 @@ function render(){
   $("status").textContent=mode==="cloud"?"บันทึกในบัญชี Claude ของคุณ เปิดจากมือถือหรือคอมเครื่องไหนก็เห็นข้อมูลเดียวกัน":mode==="local"?"ข้อมูลเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · สำรองข้อมูลได้ที่ปุ่มตั้งค่า":"กำลังเปิดสมุดบัญชี…";
 }
 function rowHTML(x,showDate){
-  const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",x.n].filter(Boolean).join(" · ");
+  const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
   const tag=x.cl===1?'<span class="tag">รอเบิก</span>':x.cl===2?'<span class="tag ok">เบิกแล้ว</span>':"";
   return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${c}">${icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
   const q=$("q").value.trim().toLowerCase();
   let r=a.filter(x=>(filt==="all"||x.t===filt)&&(!q||(x.c+" "+(x.n||"")).toLowerCase().includes(q)));
-  r.sort((x,y)=>y.d.localeCompare(x.d)||(y.ts||0)-(x.ts||0));
+  r.sort((x,y)=>y.d.localeCompare(x.d)||tmOf(y).localeCompare(tmOf(x))||(y.ts||0)-(x.ts||0));
   if(!r.length){$("list").innerHTML=`<div class="empty"><svg width="120" height="90" viewBox="0 0 120 90"><rect x="18" y="10" width="84" height="70" rx="6" fill="var(--pale)"/><line x1="34" y1="10" x2="34" y2="80" stroke="var(--red)" stroke-width="2"/><g stroke="var(--rule)" stroke-width="2"><line x1="40" y1="30" x2="92" y2="30"/><line x1="40" y1="44" x2="92" y2="44"/><line x1="40" y1="58" x2="80" y2="58"/></g></svg>${a.length?"ไม่พบรายการที่ค้นหา":"ยังไม่มีรายการเดือนนี้<br>แตะ “บันทึกรายการ” ด้านล่างเพื่อเริ่ม"}</div>`;return}
   const g={};for(const x of r)(g[x.d]=g[x.d]||[]).push(x);
   $("list").innerHTML=Object.keys(g).map(d=>{const net=sum(g[d],"in")-sum(g[d],"out");
@@ -361,7 +366,7 @@ let ed=null,type="out",cat="";
 function openTx(x){
   ed=x||null;type=x?x.t:"out";cat=x?x.c:"";
   $("txTitle").textContent=x?"แก้ไขรายการ":"บันทึกรายการ";
-  $("amt").value=x?x.a:"";$("date").value=x?x.d:(cur===ymOf(today())?today():cur+"-01");
+  $("amt").value=x?x.a:"";$("date").value=x?x.d:(cur===ymOf(today())?today():cur+"-01");$("time").value=x?tmOf(x):nowTime();
   $("note").value=x?x.n||"":"";$("claim").checked=!!(x&&x.cl);
   $("delBtn").classList.toggle("hide",!x);$("delBtn").textContent="ลบ";
   drawType();open("txSheet");if(!x)setTimeout(()=>$("amt").focus(),250);
@@ -390,9 +395,9 @@ function save(e){
   e.preventDefault();
   const a=parseFloat(String($("amt").value).replace(/,/g,""));
   if(!(a>0)){toast("กรอกจำนวนเงินก่อน");$("amt").focus();return}
-  const d=$("date").value||today();
+  const d=$("date").value||today(),tm=/^\d{2}:\d{2}/.test($("time").value)?$("time").value.slice(0,5):nowTime();
   const x={id:ed?ed.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:type,a:Math.round(a*100)/100,c:cat,d,n:$("note").value.trim(),
-    cl:type==="out"&&$("claim").checked?(ed&&ed.cl===2?2:1):0,ts:ed?ed.ts:Date.now()};
+    cl:type==="out"&&$("claim").checked?(ed&&ed.cl===2?2:1):0,ts:ed?ed.ts:Date.now(),tm};
   const keys=new Set();
   if(ed){removeItem(ymOf(ed.d),ed.id);keys.add(ymOf(ed.d))}
   keys.add(putItem(x));keys.forEach(k=>persist("m-"+k));
@@ -405,7 +410,7 @@ function del(){
 }
 function markPaid(id,ym){
   const x=items(ym).find(i=>i.id===id);if(!x)return;x.cl=2;persist("m-"+ym);
-  const r={id:Date.now().toString(36)+"r",t:"in",a:x.a,c:"เงินเบิกคืน",d:today(),n:"เบิกคืน: "+x.c+(x.n?" ("+x.n+")":""),cl:0,ts:Date.now()};
+  const r={id:Date.now().toString(36)+"r",t:"in",a:x.a,c:"เงินเบิกคืน",d:today(),n:"เบิกคืน: "+x.c+(x.n?" ("+x.n+")":""),cl:0,ts:Date.now(),tm:nowTime()};
   const k=putItem(r);persist("m-"+k);render();
   toast("บันทึกเป็นรายรับเงินเบิกคืนแล้ว",()=>{x.cl=1;removeItem(k,r.id);persist("m-"+ym);if(k!==ym)persist("m-"+k);render()});
 }
@@ -416,9 +421,9 @@ function close(){$("scrim").classList.remove("on");for(const s of document.query
 let tt;function toast(msg,undo){$("toastTx").textContent=msg;const b=$("toastBtn");b.classList.toggle("hide",!undo);b.onclick=()=>{undo&&undo();$("toast").classList.remove("on")};
   $("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),undo?5000:2200)}
 function csv(){
-  const r=allItems().sort((a,b)=>a.d.localeCompare(b.d));
+  const r=allItems().sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  return "﻿"+[["วันที่","ประเภท","หมวดหมู่","จำนวนเงิน","บันทึก","เบิกคืน"].join(","),...r.map(x=>[x.d,x.t==="in"?"รายรับ":"รายจ่าย",q(x.c),x.a,q(x.n),x.cl===1?"รอเบิก":x.cl===2?"เบิกแล้ว":""].join(","))].join("\n");
+  return "﻿"+[["วันที่","เวลา","ประเภท","หมวดหมู่","จำนวนเงิน","บันทึก","เบิกคืน"].join(","),...r.map(x=>[x.d,tmOf(x),x.t==="in"?"รายรับ":"รายจ่าย",q(x.c),x.a,q(x.n),x.cl===1?"รอเบิก":x.cl===2?"เบิกแล้ว":""].join(","))].join("\n");
 }
 function openSet(){$("budget").value=settings.budget||"";
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
