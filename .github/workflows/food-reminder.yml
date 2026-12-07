@@ -1,0 +1,30 @@
+name: แจ้งเตือนบันทึกค่าอาหาร
+
+on:
+  schedule:
+    # เวลาเป็น UTC (เวลาไทย = UTC+7) GitHub อาจส่งช้ากว่ากำหนด 5–20 นาที
+    - cron: "30 1 * * *"   # 08:30 เช้า
+    - cron: "30 5 * * *"   # 12:30 กลางวัน
+    - cron: "0 12 * * *"   # 19:00 เย็น
+  workflow_dispatch:
+    inputs:
+      meal:
+        description: "มื้อที่จะทดสอบส่ง"
+        type: choice
+        options: [breakfast, lunch, dinner]
+        default: lunch
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save web-push@3.6.7
+      - run: node scripts/send-reminder.mjs
+        env:
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
+          MEAL: ${{ github.event.inputs.meal }}

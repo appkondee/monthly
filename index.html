@@ -105,6 +105,7 @@ h2{font-size:19px;margin:18px 0 8px}
 .big span{font-size:18px;color:var(--mut)}
 label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 .dt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.btn.sm{min-height:36px;font-size:14px;border-radius:10px;padding:0 12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{display:inline-flex;align-items:center;gap:6px}
 .chips button i{display:inline-flex}
@@ -206,6 +207,24 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <h2>ตั้งค่า</h2>
   <label class="f" for="budget">งบรายจ่ายต่อเดือน (บาท)</label>
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
+  <label class="f">แจ้งเตือนบันทึกค่าอาหาร (เช้า 08:30 · กลางวัน 12:30 · เย็น 19:00)</label>
+  <div class="note" id="pushBox">
+    <p id="pushMsg" style="margin:0 0 10px"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="pushOn">เปิดการแจ้งเตือน</button>
+      <button class="btn ghost hide" id="pushTest">ทดสอบแจ้งเตือน</button>
+    </div>
+    <div id="pushCodeWrap" class="hide">
+      <p style="margin:12px 0 6px"><b>ขั้นสุดท้าย (ทำครั้งเดียว):</b> คัดลอกรหัสด้านล่าง แล้วนำไปวางใน GitHub ตามขั้นตอน</p>
+      <textarea id="pushCode" readonly rows="3" class="inp" style="height:auto;font-size:12px;padding:8px;word-break:break-all"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="pushCopy">คัดลอกรหัส</button></div>
+      <ol style="margin:10px 0 0;padding-left:20px;font-size:14px">
+        <li>เปิด <a id="pushLink" href="#" target="_blank" rel="noopener">หน้า Secrets ของ repository</a></li>
+        <li>ช่อง Name ใส่ <b>PUSH_CONFIG</b></li>
+        <li>ช่อง Secret วางรหัสที่คัดลอก แล้วกด Add secret</li>
+      </ol>
+    </div>
+  </div>
   <label class="f">ส่งออกข้อมูลทั้งหมด (เปิดใน Excel / Google Sheets ได้)</label>
   <div style="display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn ghost" id="dlBtn">ส่งออก CSV</button>
@@ -278,7 +297,10 @@ let db=null,uid=null,mode="loading",chain={};
 const LKEY="teacher-ledger-v1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");months=o.months||{};settings=o.settings||{budget:0};
   let ch=false;for(const k in months)for(const x of months[k])if(OLD[x.c]){x.c=OLD[x.c];ch=true}if(ch)saveLocal()}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({months,settings}))}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({months,settings}))}catch(e){}mirrorFood()}
+function mirrorFood(){try{if(!("caches" in window))return;const t=today();
+  const f=(months[ymOf(t)]||[]).filter(x=>x.t==="out"&&x.c===FOOD&&x.d===t).map(x=>({tm:tmOf(x),a:Number(x.a)}));
+  caches.open("teacher-state").then(c=>c.put("./__food-today",new Response(JSON.stringify({d:t,f}),{headers:{"content-type":"application/json"}}))).catch(()=>{})}catch(e){}}
 function persist(){saveLocal()}
 function boot(){
   mode="local";loadLocal();render();
@@ -425,7 +447,44 @@ function csv(){
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   return "﻿"+[["วันที่","เวลา","ประเภท","หมวดหมู่","จำนวนเงิน","บันทึก","เบิกคืน"].join(","),...r.map(x=>[x.d,tmOf(x),x.t==="in"?"รายรับ":"รายจ่าย",q(x.c),x.a,q(x.n),x.cl===1?"รอเบิก":x.cl===2?"เบิกแล้ว":""].join(","))].join("\n");
 }
-function openSet(){$("budget").value=settings.budget||"";
+/* ---------- push reminders ---------- */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const fromB64u=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const PKEY="teacher-push-v1";
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function repoLink(){const h=location.hostname,seg=location.pathname.split("/").filter(Boolean)[0];
+  return h.endsWith(".github.io")&&seg?`https://github.com/${h.split(".")[0]}/${seg}/settings/secrets/actions/new`:"https://github.com"}
+async function vapid(){
+  try{const k=JSON.parse(localStorage.getItem(PKEY)||"null");if(k&&k.pub&&k.priv)return k}catch(e){}
+  const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const j=await crypto.subtle.exportKey("jwk",kp.privateKey),raw=await crypto.subtle.exportKey("raw",kp.publicKey);
+  const k={pub:b64u(raw),priv:j.d};localStorage.setItem(PKEY,JSON.stringify(k));return k}
+async function pushState(){
+  const msg=$("pushMsg"),on=$("pushOn");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    msg.textContent=standalone()?"เครื่องนี้ยังไม่รองรับการแจ้งเตือน ต้องใช้ iOS 16.4 ขึ้นไป":"ต้องเปิดแอพจากไอคอนบนหน้าจอโฮมก่อน (ไม่ใช่จาก Safari) จึงจะเปิดการแจ้งเตือนได้";on.classList.add("hide");return}
+  on.classList.remove("hide");
+  if(Notification.permission==="denied"){msg.textContent="การแจ้งเตือนถูกปิดไว้ เปิดได้ที่ การตั้งค่า iPhone → การแจ้งเตือน → บัญชีครู";on.classList.add("hide");return}
+  const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==="granted"){showCode(sub);msg.textContent="เปิดการแจ้งเตือนในเครื่องนี้แล้ว ถ้าวางรหัสใน GitHub แล้ว จะเริ่มแจ้งเตือนรอบถัดไป";on.textContent="สร้างรหัสใหม่";$("pushTest").classList.remove("hide")}
+  else{msg.textContent="แอพจะถามวันละ 3 ครั้งว่าบันทึกค่าอาหารมื้อนั้นแล้วหรือยัง แตะแจ้งเตือนเพื่อบันทึกได้ทันที";on.textContent="เปิดการแจ้งเตือน";$("pushCodeWrap").classList.add("hide");$("pushTest").classList.add("hide")}
+}
+async function showCode(sub){const k=await vapid(),j=sub.toJSON();
+  $("pushCode").value=JSON.stringify({s:{endpoint:j.endpoint,keys:j.keys},pub:k.pub,priv:k.priv});
+  $("pushLink").href=repoLink();$("pushCodeWrap").classList.remove("hide")}
+$("pushOn").onclick=async()=>{
+  try{const p=await Notification.requestPermission();if(p!=="granted"){toast("ยังไม่ได้อนุญาตการแจ้งเตือน");pushState();return}
+    const reg=await navigator.serviceWorker.ready,k=await vapid();
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&$("pushOn").textContent==="สร้างรหัสใหม่"){await sub.unsubscribe();sub=null}
+    if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&b64u(cur)!==k.pub){await sub.unsubscribe();sub=null}}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.pub)});
+    await pushState();toast("เปิดการแจ้งเตือนแล้ว คัดลอกรหัสไปวางใน GitHub")}
+  catch(e){toast("เปิดการแจ้งเตือนไม่สำเร็จ");pushState()}};
+$("pushCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("pushCode").value);toast("คัดลอกรหัสแล้ว")}catch(e){$("pushCode").select();toast("กดค้างที่รหัสเพื่อคัดลอก")}};
+$("pushTest").onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;
+  await reg.showNotification("บัญชีครู",{body:"ทดสอบ: การแจ้งเตือนใช้งานได้",icon:"icons/icon-192.png",data:{url:"./"}});}catch(e){toast("แสดงแจ้งเตือนไม่ได้")}};
+function openSet(){pushState();$("budget").value=settings.budget||"";
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
   open("setSheet")}
 function saveSet(){const v=Math.max(0,parseFloat(String($("budget").value).replace(/,/g,""))||0);if(v!==settings.budget){settings.budget=v;persist("settings")}close();render()}
@@ -464,7 +523,9 @@ $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
   }catch(err){toast("ไฟล์นี้ใช้กู้คืนไม่ได้")}};
 $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast("คัดลอกแล้ว วางใน Google Sheets ได้เลย")}catch(e){toast("คัดลอกไม่สำเร็จ")}};
 
-render();boot();
+render();boot();mirrorFood();
+if(/[?&]add=food/.test(location.search)){history.replaceState(null,"",location.pathname);cur=ymOf(today());render();setTimeout(()=>{openTx();type="out";cat=FOOD;drawType()},300)}
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.add==="food"){cur=ymOf(today());render();openTx();type="out";cat=FOOD;drawType()}});
 window.addEventListener("pageshow",e=>{if(e.persisted){loadLocal();render()}});
 }
 </script>

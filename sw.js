@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v6";
+const CACHE = "teacher-ledger-v7";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -24,4 +24,55 @@ self.addEventListener("fetch", e => {
       return r;
     })));
   }
+});
+
+// ---------- แจ้งเตือนบันทึกค่าอาหาร ----------
+const MEALS = {
+  breakfast: { name: "มื้อเช้า", from: "00:00", to: "10:59" },
+  lunch: { name: "มื้อกลางวัน", from: "11:00", to: "15:59" },
+  dinner: { name: "มื้อเย็น", from: "16:00", to: "23:59" }
+};
+function bkkToday() {
+  const d = new Date(Date.now() + 7 * 3600e3);
+  return d.toISOString().slice(0, 10);
+}
+self.addEventListener("push", e => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (_) {}
+  const meal = MEALS[p.meal] || MEALS.lunch;
+  e.waitUntil((async () => {
+    let logged = [];
+    try {
+      const c = await caches.open("teacher-state");
+      const r = await c.match("./__food-today");
+      if (r) {
+        const s = await r.json();
+        if (s.d === bkkToday()) logged = (s.f || []).filter(x => x.tm >= meal.from && x.tm <= meal.to);
+      }
+    } catch (_) {}
+    const sum = logged.reduce((a, x) => a + (x.a || 0), 0);
+    const title = logged.length ? "บันทึก" + meal.name + "แล้ว" : "บันทึกค่าอาหาร" + meal.name + "รึยัง?";
+    const body = logged.length
+      ? meal.name + "วันนี้ " + sum.toLocaleString("th-TH") + " บาท แตะเพื่อเพิ่มรายการ"
+      : "แตะเพื่อบันทึกค่าอาหาร" + meal.name + "ของวันนี้";
+    await self.registration.showNotification(title, {
+      body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "food-" + (p.meal || "meal"),
+      data: { url: "./?add=food" }
+    });
+  })());
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil((async () => {
+    const all = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.startsWith(self.registration.scope)) {
+        await c.focus();
+        if (url.includes("add=food")) c.postMessage({ add: "food" });
+        return;
+      }
+    }
+    await clients.openWindow(url);
+  })());
 });
