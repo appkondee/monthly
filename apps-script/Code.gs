@@ -1,0 +1,236 @@
+/**
+ * บัญชีครู — สคริปต์เก็บข้อมูลใน Google Sheets และรับสลิปจากคำสั่งลัด iPhone
+ *
+ * วิธีติดตั้ง
+ * 1. สร้าง Google Sheets ใหม่ (sheets.new) ตั้งชื่อเช่น "บัญชีครู"
+ * 2. เมนู ส่วนขยาย → Apps Script → ลบโค้ดเดิม แล้ววางไฟล์นี้ทั้งหมด → บันทึก
+ * 3. กด การทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ → ประเภท: เว็บแอป
+ *    ดำเนินการในฐานะ: ฉัน · ผู้ที่มีสิทธิ์เข้าถึง: ทุกคน → ทำให้ใช้งานได้ → อนุญาตสิทธิ์
+ * 4. คัดลอก URL ของเว็บแอป (ลงท้ายด้วย /exec) ไปวางในแอพบัญชีครู หน้าตั้งค่า
+ *
+ * ความปลอดภัย: แอพจะสร้างรหัสลับตอนเชื่อมต่อครั้งแรก สคริปต์จำรหัสนั้นไว้
+ * คำขอที่ไม่มีรหัสถูกต้องจะถูกปฏิเสธ (ล้างรหัสได้ด้วยฟังก์ชัน resetKey)
+ */
+
+const SHEET = 'รายการ';
+const RULES = 'กฎหมวดหมู่';
+const PENDING = 'รอจัดหมวด';
+const COLS = ['id', 't', 'a', 'c', 'd', 'tm', 'n', 'cl', 'ts', 'src', 'ref', 'p', 'upd'];
+const HEAD = ['รหัส', 'ประเภท', 'จำนวนเงิน', 'หมวดหมู่', 'วันที่', 'เวลา', 'บันทึก', 'เบิกคืน', 'สร้างเมื่อ', 'ที่มา', 'เลขอ้างอิงสลิป', 'ผู้รับเงิน', 'แก้ไขล่าสุด'];
+const NUM = { a: 1, cl: 1, ts: 1, upd: 1 };
+const TZ = 'Asia/Bangkok';
+
+function doGet(e) { return handle_(Object.assign({}, e.parameter)); }
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) {
+    body = { text: (e.postData && e.postData.contents) || '' };
+  }
+  return handle_(Object.assign({}, e.parameter, body));
+}
+
+function handle_(q) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let key = props.getProperty('KEY');
+    const k = String(q.k || '');
+    if (!key) {
+      if (q.op === 'hello' && k.length >= 16) { props.setProperty('KEY', k); key = k; }
+      else return json_({ ok: false, err: 'not_setup' });
+    }
+    if (k !== key) return q.text != null ? text_('รหัสไม่ถูกต้อง ตรวจลิงก์ในคำสั่งลัดอีกครั้ง') : json_({ ok: false, err: 'bad_key' });
+    ensure_();
+    if (q.op === 'hello') return json_({ ok: true });
+    if (q.op === 'sync') {
+      applyOps_(q.ops || []);
+      if (q.budget != null && q.budget !== '') props.setProperty('BUDGET', String(Number(q.budget) || 0));
+      return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0) });
+    }
+    if (q.text != null) return text_(slip_(String(q.text)));
+    return json_({ ok: false, err: 'bad_op' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function text_(s) { return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT); }
+
+/* ---------- ชีต ---------- */
+function ensure_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET, 0);
+    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#eaf0ff');
+    sh.setFrozenRows(1);
+    sh.getRange('A:Z').setNumberFormat('@'); // เก็บเป็นข้อความ กัน Sheets แปลงวันที่/เวลาเอง
+    const s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
+    if (s1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
+  }
+  let r = ss.getSheetByName(RULES);
+  if (!r) {
+    r = ss.insertSheet(RULES);
+    r.getRange(1, 1, 1, 2).setValues([['ผู้รับเงิน (ตามสลิป)', 'หมวดหมู่']]).setFontWeight('bold').setBackground('#eaf0ff');
+    r.setFrozenRows(1);
+    r.getRange('A:B').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function readAll_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, COLS.length).getDisplayValues()
+    .filter(r => r[0])
+    .map(r => {
+      const o = {};
+      COLS.forEach((c, i) => { if (r[i] !== '') o[c] = NUM[c] ? Number(r[i]) : r[i]; });
+      return o;
+    });
+}
+
+function applyOps_(ops) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const n = sh.getLastRow() - 1;
+  const ids = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])) : [];
+  const rowOf = {};
+  ids.forEach((id, i) => { if (id) rowOf[id] = i + 2; });
+  const now = Date.now(), add = [], del = [];
+  ops.forEach(op => {
+    if (op.op === 'del' && rowOf[op.id]) del.push(rowOf[op.id]);
+    if (op.op === 'put' && op.item && op.item.id) {
+      const it = Object.assign({}, op.item, { upd: now });
+      const row = COLS.map(c => it[c] == null ? '' : String(it[c]));
+      if (rowOf[it.id]) sh.getRange(rowOf[it.id], 1, 1, COLS.length).setValues([row]);
+      else { add.push(row); rowOf[it.id] = -1; }
+      if (it.p && it.c && it.c !== PENDING && it.t === 'out') setRule_(it.p, it.c);
+    }
+  });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, COLS.length).setNumberFormat('@').setValues(add);
+  del.sort((x, y) => y - x).forEach(r => sh.deleteRow(r));
+}
+
+function rules_() {
+  const r = SpreadsheetApp.getActive().getSheetByName(RULES);
+  const n = r.getLastRow() - 1;
+  const m = {};
+  if (n > 0) r.getRange(2, 1, n, 2).getDisplayValues().forEach(x => { if (x[0]) m[norm_(x[0])] = x[1]; });
+  return m;
+}
+function setRule_(name, cat) {
+  const r = SpreadsheetApp.getActive().getSheetByName(RULES);
+  const n = r.getLastRow() - 1;
+  const key = norm_(name);
+  if (n > 0) {
+    const v = r.getRange(2, 1, n, 1).getDisplayValues();
+    for (let i = 0; i < v.length; i++) if (norm_(v[i][0]) === key) { r.getRange(i + 2, 2).setValue(cat); return; }
+  }
+  r.appendRow([name, cat]);
+}
+function norm_(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+/* ---------- รับสลิปจากคำสั่งลัด ---------- */
+function slip_(text) {
+  const s = parseSlip(text);
+  if (!s.ok) return s.msg;
+  const items = readAll_();
+  if (items.some(x => x.ref && x.ref === s.ref)) return 'สลิปนี้บันทึกไปแล้ว (' + fmt_(s.a) + ' บาท)';
+  const cat = (s.p && rules_()[norm_(s.p)]) || PENDING;
+  const now = Date.now();
+  const it = {
+    id: 's' + now.toString(36), t: 'out', a: s.a, c: cat, d: s.d, tm: s.tm,
+    n: s.p ? 'โอนให้ ' + s.p : 'จากสลิป', cl: 0, ts: now, src: 'slip', ref: s.ref, p: s.p
+  };
+  applyOps_([{ op: 'put', item: it }]);
+  return 'บันทึก ' + fmt_(s.a) + ' บาท' + (s.p ? ' · ' + s.p : '') + ' · ' + (cat === PENDING ? 'แตะในแอพเพื่อเลือกหมวด' : 'หมวด ' + cat);
+}
+function fmt_(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+
+/* อ่านข้อความจากสลิปธนาคารไทย (ใช้ร่วมกับไฟล์ทดสอบได้ จึงไม่มีขีดล่างท้ายชื่อ) */
+function parseSlip(text, todayIso) {
+  const raw = String(text || '').replace(/\r/g, '');
+  const T = raw.replace(/[๐-๙]/g, ch => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(ch)));
+  const lines = T.split('\n').map(l => l.trim()).filter(Boolean);
+  const looksSlip = /โอน|สำเร็จ|รายการ|จำนวน|ชำระ|จ่าย|transfer|success|amount|payment|promptpay|พร้อมเพย์/i.test(T);
+  // จำนวนเงิน: ตัวเลขทศนิยม 2 ตำแหน่ง ไม่เอาบรรทัดค่าธรรมเนียม/ยอดคงเหลือ
+  const MONEY = /(\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?!\d)/g;
+  const skip = /ธรรมเนียม|fee|คงเหลือ|balance|ส่วนลด/i;
+  const prefer = /จำนวน|amount|ยอด|total|บาท|thb|฿/i;
+  let best = null;
+  lines.forEach((l, i) => {
+    if (skip.test(l)) return;
+    const m = l.match(MONEY);
+    if (!m) return;
+    const ctx = l + ' ' + (lines[i - 1] || '');
+    m.forEach(v => {
+      const a = Number(v.replace(/,/g, ''));
+      if (!(a > 0)) return;
+      const score = (prefer.test(ctx) ? 2 : 0) + (/บาท|thb|฿/i.test(l) ? 1 : 0);
+      if (!best || score > best.score || (score === best.score && a > best.a)) best = { a, score };
+    });
+  });
+  if (!looksSlip || !best) return { ok: false, msg: 'รูปล่าสุดไม่ใช่สลิปโอนเงิน ไม่ได้บันทึก' };
+
+  // วันที่
+  const TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const THF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const year = y => { y = Number(y); if (y > 2400) return y - 543; if (y >= 1900) return y; return y >= 40 ? 2500 + y - 543 : 2000 + y; };
+  const pad = n => String(n).padStart(2, '0');
+  let d = null;
+  const flat = T.replace(/\s+/g, ' ');
+  const mon = '(' + THF.concat(TH.map(x => x.replace(/\./g, '\\.?'))).join('|') + '|' + EN.join('|') + ')[a-z]*\\.?';
+  let m = flat.match(new RegExp('(\\d{1,2})\\s*' + mon + '\\s*(\\d{2,4})', 'i'));
+  if (m) {
+    const w = m[2].toLowerCase().replace(/\./g, '');
+    let mi = THF.indexOf(m[2]);
+    if (mi < 0) mi = TH.findIndex(x => x.replace(/\./g, '') === w);
+    if (mi < 0) mi = EN.indexOf(w.slice(0, 3));
+    if (mi >= 0) d = year(m[3]) + '-' + pad(mi + 1) + '-' + pad(m[1]);
+  }
+  if (!d && (m = flat.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/))) d = year(m[3]) + '-' + pad(m[2]) + '-' + pad(m[1]);
+  if (!d) d = todayIso || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+
+  // เวลา
+  m = flat.match(/(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?!\d)/) ||
+      flat.match(/(?:^|[^\d,])([01]?\d|2[0-3])\.([0-5]\d)\s*น/);
+  const tm = m ? pad(m[1]) + ':' + m[2] : '';
+
+  // เลขอ้างอิง
+  m = flat.match(/(?:เลขที่รายการ|รหัสอ้างอิง|เลขอ้างอิง|หมายเลขอ้างอิง|ref(?:erence)?(?:\s*no\.?)?|transaction\s*(?:id|no\.?))\s*[:：]?\s*([A-Za-z0-9]{8,})/i);
+  let ref = m ? m[1] : '';
+  if (!ref) {
+    const key = best.a + '|' + d + '|' + tm + '|' + flat.replace(/[^A-Za-z0-9ก-๙]/g, '').slice(0, 200);
+    ref = 'h' + hash_(key);
+  }
+
+  // ผู้รับเงิน
+  const NAME = /^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|mr\.?|mrs\.?|ms\.?|miss|บจก|บริษัท|หจก|ห้าง|ร้าน|คุณ)\s*\S/i;
+  const BAD = /\d{3}-\d|x{3}|xxx|บัญชี|account|ธนาคาร|bank|พร้อมเพย์|promptpay|โอนเงินสำเร็จ|สำเร็จ|จำนวน|ค่าธรรมเนียม|วันที่|เวลา|รายการ|บาท/i;
+  let p = '';
+  const toIdx = lines.findIndex(l => /^(ไปยัง|ถึง|ผู้รับ|to|ปลายทาง|โอนไป|ไปที่)\b|^(ไปยัง|ถึง|ผู้รับ|ปลายทาง)/i.test(l));
+  if (toIdx >= 0) {
+    const same = lines[toIdx].replace(/^(ไปยัง|ถึง|ผู้รับเงิน|ผู้รับ|to|ปลายทาง|โอนไป|ไปที่)\s*[:：]?\s*/i, '');
+    if (same && !BAD.test(same)) p = same;
+    for (let i = toIdx + 1; !p && i < Math.min(lines.length, toIdx + 4); i++) if (!BAD.test(lines[i]) && /[ก-๙A-Za-z]{2}/.test(lines[i])) p = lines[i];
+  }
+  if (!p) {
+    const names = lines.filter(l => NAME.test(l) && !BAD.test(l));
+    if (names.length >= 2) p = names[1]; else if (names.length === 1 && toIdx < 0) p = '';
+  }
+  p = p.replace(/\s+/g, ' ').slice(0, 60);
+  return { ok: true, a: best.a, d, tm, ref, p };
+}
+
+function hash_(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+
+/** ล้างรหัสลับ ใช้เมื่ออยากเชื่อมแอพใหม่ (เลือกฟังก์ชันนี้แล้วกด เรียกใช้) */
+function resetKey() { PropertiesService.getScriptProperties().deleteProperty('KEY'); }
