@@ -306,3 +306,9 @@ function hash_(s) {
 
 /** ล้างรหัสลับ ใช้เมื่ออยากเชื่อมแอพใหม่ (เลือกฟังก์ชันนี้แล้วกด เรียกใช้) */
 function resetKey() { PropertiesService.getScriptProperties().deleteProperty('KEY'); }
+
+/** กดเรียกใช้ฟังก์ชันนี้ 1 ครั้งในหน้าแก้ไข เพื่อให้ Google ขอสิทธิ์ส่งแจ้งเตือนไปยัง iPhone */
+function authorizePush() {
+  UrlFetchApp.fetch('https://web.push.apple.com', { muteHttpExceptions: true });
+  console.log('อนุญาตสิทธิ์เรียบร้อย ส่งแจ้งเตือนได้แล้ว');
+}
