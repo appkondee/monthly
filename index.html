@@ -325,7 +325,18 @@ const YKEY="teacher-sync-v1",PENDING="รอจัดหมวด";
 const FIELDS=["id","t","a","c","d","tm","n","cl","ts","src","ref","p"];
 let sync=null,syncing=false,again=false,syncTimer=null,syncErr="";
 function loadSync(){try{sync=JSON.parse(localStorage.getItem(YKEY)||"null")}catch(e){sync=null}}
-function saveSync(){try{sync?localStorage.setItem(YKEY,JSON.stringify(sync)):localStorage.removeItem(YKEY)}catch(e){}}
+function saveSync(){try{sync?localStorage.setItem(YKEY,JSON.stringify(sync)):localStorage.removeItem(YKEY)}catch(e){}mirrorSync()}
+function mirrorSync(){try{if(!("caches" in window))return;caches.open("teacher-state").then(c=>sync?c.put("./__sync",new Response(JSON.stringify({url:sync.url,k:sync.k}),{headers:{"content-type":"application/json"}})):c.delete("./__sync")).catch(()=>{})}catch(e){}}
+let pendingSlip=null;
+function openPendingSlip(){if(!pendingSlip)return;const x=allItems().find(i=>i.id===pendingSlip);if(!x)return;pendingSlip=null;
+  cur=ymOf(x.d);render();const it=items(cur).find(i=>i.id===x.id);if(it)openTx(it)}
+async function registerPush(){
+  try{if(!sync||!("Notification" in window)||Notification.permission!=="granted"||!("serviceWorker" in navigator))return;
+    const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;
+    const k=JSON.parse(localStorage.getItem("teacher-push-v1")||"null");if(!k)return;
+    if(sync.pushEp===sub.endpoint)return;
+    await callGs({op:"pushsub",sub:{endpoint:sub.endpoint,pub:k.pub,priv:k.priv}});
+    sync.pushEp=sub.endpoint;saveSync()}catch(e){}}
 function clean(x){const o={};for(const k of FIELDS){let v=x[k];if(v==null||v==="")continue;if(k==="a"||k==="ts"||k==="cl")v=Number(v)||0;o[k]=v}if(o.cl==null)o.cl=0;return o}
 const sig=x=>JSON.stringify(clean(x));
 async function callGs(body,s){s=s||sync;
@@ -351,9 +362,9 @@ async function doSync(){
       months=m;settings.budget=Number(j.budget)||0;
       sync.base=base;sync.budget=settings.budget;sync.at=Date.now();saveSync();saveLocal();
     }
-    syncErr="";
+    syncErr="";registerPush();
   }catch(e){syncErr=e.code==="bad_key"?"รหัสไม่ตรงกับสคริปต์ ให้เชื่อมต่อใหม่":"ซิงก์ไม่สำเร็จ (ไม่มีเน็ต?) จะลองใหม่เมื่อเปิดแอพ"}
-  syncing=false;render();gsState();
+  syncing=false;render();gsState();openPendingSlip();
   if(again){again=false;doSync()}
 }
 function gsState(){
@@ -556,7 +567,7 @@ $("pushOn").onclick=async()=>{
     if(sub&&$("pushOn").textContent==="สร้างรหัสใหม่"){await sub.unsubscribe();sub=null}
     if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&b64u(cur)!==k.pub){await sub.unsubscribe();sub=null}}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.pub)});
-    await pushState();toast("เปิดการแจ้งเตือนแล้ว คัดลอกรหัสไปวางใน GitHub")}
+    await pushState();if(sync){sync.pushEp=null;registerPush()}toast("เปิดการแจ้งเตือนแล้ว")}
   catch(e){toast("เปิดการแจ้งเตือนไม่สำเร็จ");pushState()}};
 $("pushCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("pushCode").value);toast("คัดลอกรหัสแล้ว")}catch(e){$("pushCode").select();toast("กดค้างที่รหัสเพื่อคัดลอก")}};
 $("pushTest").onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;
@@ -601,8 +612,9 @@ $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast("คัดลอกแล้ว วางใน Google Sheets ได้เลย")}catch(e){toast("คัดลอกไม่สำเร็จ")}};
 
 render();boot();mirrorFood();
+{const m=location.search.match(/[?&]slip=([^&]+)/);if(m){pendingSlip=decodeURIComponent(m[1]);history.replaceState(null,"",location.pathname);openPendingSlip()}}
 if(/[?&]add=food/.test(location.search)){history.replaceState(null,"",location.pathname);cur=ymOf(today());render();setTimeout(()=>{openTx();type="out";cat=FOOD;drawType()},300)}
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.add==="food"){cur=ymOf(today());render();openTx();type="out";cat=FOOD;drawType()}});
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.slip){pendingSlip=e.data.slip;openPendingSlip();if(pendingSlip)doSync();return}if(e.data&&e.data.add==="food"){cur=ymOf(today());render();openTx();type="out";cat=FOOD;drawType()}});
 window.addEventListener("pageshow",e=>{if(e.persisted){loadLocal();render()}});
 }
 </script>

@@ -43,6 +43,11 @@ function handle_(q) {
     if (k !== key) return q.text != null ? text_('รหัสไม่ถูกต้อง ตรวจลิงก์ในคำสั่งลัดอีกครั้ง') : json_({ ok: false, err: 'bad_key' });
     ensure_();
     if (q.op === 'hello') return json_({ ok: true });
+    if (q.op === 'pushsub') { addSub_(q.sub); return json_({ ok: true }); }
+    if (q.op === 'latest') {
+      const last = readAll_().filter(x => x.src === 'slip').sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] || null;
+      return json_({ ok: true, item: last });
+    }
     if (q.op === 'sync') {
       applyOps_(q.ops || []);
       if (q.budget != null && q.budget !== '') props.setProperty('BUDGET', String(Number(q.budget) || 0));
@@ -146,6 +151,7 @@ function slip_(text) {
     n: s.p ? 'โอนให้ ' + s.p : 'จากสลิป', cl: 0, ts: now, src: 'slip', ref: s.ref, p: s.p
   };
   applyOps_([{ op: 'put', item: it }]);
+  try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
   return 'บันทึก ' + fmt_(s.a) + ' บาท' + (s.p ? ' · ' + s.p : '') + ' · ' + (cat === PENDING ? 'แตะในแอพเพื่อเลือกหมวด' : 'หมวด ' + cat);
 }
 function fmt_(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
@@ -224,6 +230,72 @@ function parseSlip(text, todayIso) {
   }
   p = p.replace(/\s+/g, ' ').slice(0, 60);
   return { ok: true, a: best.a, d, tm, ref, p };
+}
+
+/* ---------- แจ้งเตือนเข้าแอพบัญชีครูเมื่อบันทึกสลิป (Web Push แบบไม่มีเนื้อหา) ---------- */
+function subs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH') || '[]'); } catch (e) { return []; } }
+function saveSubs_(a) { PropertiesService.getScriptProperties().setProperty('PUSH', JSON.stringify(a.slice(-5))); }
+function addSub_(s) {
+  if (!s || !/^https:\/\//.test(s.endpoint || '') || !s.pub || !s.priv) return;
+  const a = subs_().filter(x => x.endpoint !== s.endpoint);
+  a.push({ endpoint: s.endpoint, pub: s.pub, priv: s.priv });
+  saveSubs_(a);
+}
+function pushAll_() {
+  const a = subs_(), keep = [];
+  a.forEach(s => {
+    try {
+      const aud = s.endpoint.match(/^https:\/\/[^\/]+/)[0];
+      const r = UrlFetchApp.fetch(s.endpoint, {
+        method: 'post', muteHttpExceptions: true,
+        headers: { TTL: '3600', Urgency: 'high', Authorization: 'vapid t=' + vapidJwt_(aud, s.priv) + ', k=' + s.pub }
+      });
+      const c = r.getResponseCode();
+      if (c !== 404 && c !== 410) keep.push(s);
+      if (c >= 300) console.log('push ' + c + ' ' + r.getContentText());
+    } catch (e) { keep.push(s); console.log('push error ' + e); }
+  });
+  if (keep.length !== a.length) saveSubs_(keep);
+}
+function b64u_(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
+function fromB64u_(s) { s = String(s); while (s.length % 4) s += '='; return Utilities.base64DecodeWebSafe(s); }
+function vapidJwt_(aud, privB64u) {
+  const enc = o => b64u_(Utilities.newBlob(JSON.stringify(o)).getBytes());
+  const msg = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://github.com/appkondee/monthly' });
+  const z = big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, msg, Utilities.Charset.UTF_8));
+  const d = big_(fromB64u_(privB64u));
+  const seed = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, privB64u + Utilities.getUuid() + Date.now(), Utilities.Charset.UTF_8);
+  return msg + '.' + b64u_(ecSign_(z, d, big_(seed)));
+}
+// ECDSA P-256 (ES256) ด้วย BigInt — Apps Script ไม่มีฟังก์ชันนี้ให้ในตัว
+const EC_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+const EC_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+const EC_G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+function big_(bytes) { let h = '0x'; for (let i = 0; i < bytes.length; i++) h += ((bytes[i] & 255) + 256).toString(16).slice(1); return BigInt(h); }
+function bytes32_(x) { const h = x.toString(16).padStart(64, '0'), o = []; for (let i = 0; i < 64; i += 2) { const v = parseInt(h.slice(i, i + 2), 16); o.push(v > 127 ? v - 256 : v); } return o; }
+function md_(a, m) { const r = a % m; return r < BigInt(0) ? r + m : r; }
+function inv_(a, m) { let t = BigInt(0), nt = BigInt(1), r = m, nr = md_(a, m); while (nr !== BigInt(0)) { const q = r / nr; [t, nt] = [nt, t - q * nt]; [r, nr] = [nr, r - q * nr]; } return md_(t, m); }
+function ecAdd_(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  const p = EC_P; let l;
+  if (P[0] === Q[0]) {
+    if (md_(P[1] + Q[1], p) === BigInt(0)) return null;
+    l = md_((BigInt(3) * P[0] * P[0] - BigInt(3)) * inv_(BigInt(2) * P[1], p), p);
+  } else l = md_((Q[1] - P[1]) * inv_(Q[0] - P[0], p), p);
+  const x = md_(l * l - P[0] - Q[0], p);
+  return [x, md_(l * (P[0] - x) - P[1], p)];
+}
+function ecMul_(k, P) { let R = null, A = P; while (k > BigInt(0)) { if (k & BigInt(1)) R = ecAdd_(R, A); A = ecAdd_(A, A); k >>= BigInt(1); } return R; }
+function ecSign_(z, d, seed) {
+  for (let i = 0; i < 16; i++) {
+    const k = md_(seed + BigInt(i), EC_N - BigInt(1)) + BigInt(1);
+    const r = md_(ecMul_(k, EC_G)[0], EC_N);
+    if (r === BigInt(0)) continue;
+    const s = md_(inv_(k, EC_N) * (z + r * d), EC_N);
+    if (s === BigInt(0)) continue;
+    return bytes32_(r).concat(bytes32_(s));
+  }
+  throw new Error('sign failed');
 }
 
 function hash_(s) {

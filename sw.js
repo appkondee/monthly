@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v10";
+const CACHE = "teacher-ledger-v11";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -36,7 +36,28 @@ function bkkToday() {
   const d = new Date(Date.now() + 7 * 3600e3);
   return d.toISOString().slice(0, 10);
 }
+// แจ้งเตือนจากสคริปต์ Google Sheets เมื่อบันทึกสลิป (ไม่มีเนื้อหา — ไปถามรายการล่าสุดเอง)
+async function slipNote() {
+  let title = "บันทึกสลิปแล้ว", body = "แตะเพื่อดูในแอพบัญชีครู", url = "./";
+  try {
+    const c = await caches.open("teacher-state");
+    const r = await c.match("./__sync");
+    if (r) {
+      const s = await r.json();
+      const res = await fetch(s.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ op: "latest", k: s.k }) });
+      const j = await res.json();
+      if (j.ok && j.item) {
+        const it = j.item;
+        title = "บันทึกสลิป " + Number(it.a).toLocaleString("th-TH") + " บาท";
+        body = (it.p || "จากสลิป") + " · " + (it.c === "รอจัดหมวด" ? "แตะเพื่อเลือกหมวด" : "หมวด " + it.c);
+        url = "./?slip=" + encodeURIComponent(it.id);
+      }
+    }
+  } catch (_) {}
+  await self.registration.showNotification(title, { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "slip", data: { url } });
+}
 self.addEventListener("push", e => {
+  if (!e.data || !e.data.text()) { e.waitUntil(slipNote()); return; }
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch (_) {}
   const meal = MEALS[p.meal] || MEALS.lunch;
@@ -70,6 +91,8 @@ self.addEventListener("notificationclick", e => {
       if (c.url.startsWith(self.registration.scope)) {
         await c.focus();
         if (url.includes("add=food")) c.postMessage({ add: "food" });
+        const m = url.match(/[?&]slip=([^&]+)/);
+        if (m) c.postMessage({ slip: decodeURIComponent(m[1]) });
         return;
       }
     }
