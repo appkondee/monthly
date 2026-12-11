@@ -143,7 +143,12 @@ function slip_(text) {
   const s = parseSlip(text);
   if (!s.ok) return s.msg;
   const items = readAll_();
-  if (items.some(x => x.ref && x.ref === s.ref)) return 'สลิปนี้บันทึกไปแล้ว (' + fmt_(s.a) + ' บาท)';
+  const nr = r => String(r || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+  const dup = items.some(x => x.src === 'slip' && (
+    (x.ref && nr(x.ref) === nr(s.ref)) ||
+    (Number(x.a) === s.a && x.d === s.d && x.tm && x.tm === s.tm && norm_(x.p) === norm_(s.p))
+  ));
+  if (dup) return 'สลิปนี้บันทึกไปแล้ว (' + fmt_(s.a) + ' บาท)';
   const cat = (s.p && rules_()[norm_(s.p)]) || PENDING;
   const now = Date.now();
   const it = {
