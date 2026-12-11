@@ -221,7 +221,10 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <label class="f" for="budget">งบรายจ่ายต่อเดือน (บาท)</label>
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
   <label class="f">งบรายหมวดต่อเดือน (เว้นว่าง = ไม่ตั้ง) · แอพจะเตือนเมื่อใช้ถึง 80%</label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost sm" id="cbAutoBtn">คำนวณงบให้อัตโนมัติ</button></div>
+  <p id="cbNote" class="hint" style="font-size:13px;color:var(--mut);margin:0 0 8px"></p>
   <div id="cbList" class="cbl"></div>
+  <label class="chk"><input type="checkbox" id="cbAuto"><span>ปรับงบใหม่ทุกต้นเดือนอัตโนมัติ<small>คิดจากรายจ่ายเฉลี่ย 3 เดือนล่าสุด หมวดผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกันใช้ยอดสูงสุดแทนค่าเฉลี่ย</small></span></label>
   <label class="f">Google Sheets และอ่านสลิปอัตโนมัติ</label>
   <div class="note" id="gsBox">
     <div id="gsOff">
@@ -406,7 +409,7 @@ $("gsOff2").onclick=()=>{const b=$("gsOff2");if(b.textContent==="เลิกเ
   b.textContent="เลิกเชื่อมต่อ";sync=null;saveSync();gsState();render();toast("เลิกเชื่อมต่อแล้ว ข้อมูลยังอยู่ในเครื่องและในชีต")};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&sync)doSync()});
 function boot(){
-  mode="local";loadLocal();loadSync();render();if(sync)doSync();
+  mode="local";loadLocal();loadSync();autoBudget();render();if(sync)doSync();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 }
@@ -437,6 +440,23 @@ function budgetHTML(ym){const st=budgetStatus(ym);
   return `<h2>งบรายหมวด ${esc(monName(ym,{month:"long"}))}</h2><div class="bud">${st.map(r=>`<div class="${r.s>r.b?"over":r.p>=.8?"warn":""}">
     <div class="row2"><span class="cl"><i style="color:${color("out",r.c)}">${icon("out",r.c,18)}</i>${esc(r.c)}</span><span><b>${fmt(r.s)}</b> / ${fmt(r.b)} ${r.s>r.b?"· เกิน "+fmt(r.s-r.b):r.s===r.b?"· ครบงบ":"· เหลือ "+fmt(r.b-r.s)}</span></div>
     <div class="bb"><i style="width:${Math.min(100,r.p*100)}%"></i></div></div>`).join("")}</div>`}
+
+/* ---------- automatic category budgets ---------- */
+const FIXEDCAT=["ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
+function suggestBudgets(){
+  const base=ymOf(today()),ms=[1,2,3].map(k=>shift(base,-k)).filter(m=>items(m).some(x=>x.t==="out"));
+  if(!ms.length)return null;const cb={};
+  for(const [c] of EXPCATS){const v=ms.map(m=>catSpent(m)[c]||0);if(!v.some(Boolean))continue;
+    const b=FIXEDCAT.includes(c)?Math.max(...v):v.reduce((a,x)=>a+x,0)/ms.length*1.05;
+    cb[c]=Math.ceil(b/100)*100}
+  return{cb,ms}}
+function basisText(ms){const n=[...ms].sort().map(m=>monName(m,false));
+  return "คิดจากรายจ่ายเฉลี่ย "+(n.length>1?n[0]+"–"+n[n.length-1]:n[0])+" บวกเผื่อ 5% ปัดขึ้นหลักร้อย · หมวดผ่อน/ประกันใช้ยอดสูงสุด"}
+function autoBudget(){
+  if(!settings.cbAuto)return;const ym=ymOf(today());if(settings.cbMonth===ym)return;
+  const r=suggestBudgets();if(!r)return;
+  settings.cb=r.cb;settings.cbMonth=ym;if(sync){sync.cbDirty=true;saveSync()}persist();
+  toast("ปรับงบรายหมวดของเดือนนี้ให้อัตโนมัติแล้ว")}
 
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
@@ -628,12 +648,14 @@ $("pushCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("pushC
 $("pushTest").onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;
   await reg.showNotification("บัญชีครู",{body:"ทดสอบ: การแจ้งเตือนใช้งานได้",icon:"icons/icon-192.png",data:{url:"./"}});}catch(e){toast("แสดงแจ้งเตือนไม่ได้")}};
 function openSet(){pushState();gsState();$("budget").value=settings.budget||"";
+  $("cbAuto").checked=!!settings.cbAuto;$("cbNote").textContent="";
   const cb=settings.cb||{};$("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${cb[c]||""}" placeholder="ไม่ตั้ง"></label>`).join("");
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
   open("setSheet")}
 function saveSet(){const v=Math.max(0,parseFloat(String($("budget").value).replace(/,/g,""))||0);let ch=false;if(v!==settings.budget){settings.budget=v;ch=true}
   const cb={};for(const i of $("cbList").querySelectorAll("input")){const n=parseFloat(String(i.value).replace(/,/g,""));if(n>0)cb[i.dataset.c]=Math.round(n)}
   if(JSON.stringify(cb)!==JSON.stringify(settings.cb||{})){settings.cb=cb;ch=true;if(sync){sync.cbDirty=true;saveSync()}}
+  const au=$("cbAuto").checked;if(au!==!!settings.cbAuto){settings.cbAuto=au;ch=true}if(au){settings.cbMonth=ymOf(today());ch=true}
   if(ch)persist("settings");close();render()}
 
 /* ---------- events ---------- */
@@ -648,6 +670,9 @@ $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;i
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
 $("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet()});
+$("cbAutoBtn").onclick=()=>{const r=suggestBudgets();if(!r){toast("ยังไม่มีรายจ่ายย้อนหลัง ต้องมีอย่างน้อย 1 เดือน");return}
+  for(const i of $("cbList").querySelectorAll("input"))i.value=r.cb[i.dataset.c]||"";
+  $("cbNote").textContent=basisText(r.ms)+" · ตรวจหรือแก้ตัวเลขได้ แล้วกด “เสร็จ” เพื่อบันทึก"};
 $("q").oninput=()=>renderList(items(cur));
 $("flt").onclick=e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;for(const c of $("flt").children)c.setAttribute("aria-pressed",c===b);renderList(items(cur))};
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.tab;
