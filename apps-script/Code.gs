@@ -51,7 +51,8 @@ function handle_(q) {
     if (q.op === 'sync') {
       applyOps_(q.ops || []);
       if (q.budget != null && q.budget !== '') props.setProperty('BUDGET', String(Number(q.budget) || 0));
-      return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0) });
+      if (q.cb && typeof q.cb === 'object') props.setProperty('CB', JSON.stringify(q.cb));
+      return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0), cb: JSON.parse(props.getProperty('CB') || 'null') });
     }
     if (q.text != null) return text_(slip_(String(q.text)));
     return json_({ ok: false, err: 'bad_op' });

@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v11";
+const CACHE = "teacher-ledger-v12";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -51,6 +51,17 @@ async function slipNote() {
         title = "บันทึกสลิป " + Number(it.a).toLocaleString("th-TH") + " บาท";
         body = (it.p || "จากสลิป") + " · " + (it.c === "รอจัดหมวด" ? "แตะเพื่อเลือกหมวด" : "หมวด " + it.c);
         url = "./?slip=" + encodeURIComponent(it.id);
+        try {
+          const br = await c.match("./__budget");
+          if (br) {
+            const b = await br.json(), lim = (b.cb || {})[it.c];
+            if (lim > 0 && String(it.d || "").slice(0, 7) === b.ym) {
+              const used = ((b.spent || {})[it.c] || 0) + Number(it.a), p = used / lim;
+              if (p >= 1) body += " · " + it.c + " เกินงบเดือนนี้แล้ว";
+              else if (p >= 0.8) body += " · " + it.c + " ใช้ไป " + Math.round(p * 100) + "% ของงบ";
+            }
+          }
+        } catch (_) {}
       }
     }
   } catch (_) {}
