@@ -318,7 +318,7 @@ const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const ymOf=d=>d.slice(0,7);
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
-const MEALS=[["เช้า","00:00","10:59"],["กลางวัน","11:00","15:59"],["เย็น","16:00","23:59"]];
+const MEALS=[["เช้า","00:00","10:59","#19a7ce"],["กลางวัน","11:00","15:59","#e4572e"],["เย็น","16:00","23:59","#7b3fa0"]];
 const mealOf=tm=>{if(!/^\d{2}:\d{2}/.test(tm||""))return "";const m=MEALS.find(([,f,t])=>tm>=f&&tm<=t);return m?m[0]:""};
 const tmOf=x=>{if(/^\d{2}:\d{2}$/.test(x.tm||""))return x.tm;if(x.ts>1e12){const d=new Date(x.ts);if(d.getFullYear()>2000)return pad(d.getHours())+":"+pad(d.getMinutes())}return ""};
 const shift=(ym,k)=>{let[y,m]=ym.split("-").map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+pad(m)};
@@ -465,7 +465,7 @@ function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)r
   const tot={},cnt={},days={};for(const [m] of MEALS){tot[m]=0;cnt[m]=0;days[m]=new Set()}let none=0;
   for(const x of f){const m=mealOf(tmOf(x));if(!m){none+=Number(x.a);continue}tot[m]+=Number(x.a);cnt[m]++;days[m].add(x.d)}
   const mx=Math.max(1,...Object.values(tot));
-  return `<h2>ของกินแยกตามมื้อ</h2>${MEALS.map(([m])=>`<div class="cat"><span class="cl"><i style="color:#e4572e">${svg("food",18)}</i>มื้อ${m}</span><span class="b"><i style="width:${tot[m]/mx*100}%;background:#e4572e"></i></span><span class="v">${fmt(tot[m])}${days[m].size?` <small style="color:var(--mut)">เฉลี่ย ${fmt(Math.round(tot[m]/days[m].size))}/วัน</small>`:""}</span></div>`).join("")}${none?`<p style="font-size:13px;color:var(--mut)">ไม่มีเวลาระบุ ${fmt(none)} บาท</p>`:""}`}
+  return `<h2>ของกินแยกตามมื้อ</h2>${MEALS.map(([m,,,mc])=>`<div class="cat"><span class="cl"><i style="color:${mc}">${svg("food",18)}</i>มื้อ${m}</span><span class="b"><i style="width:${tot[m]/mx*100}%;background:${mc}"></i></span><span class="v">${fmt(tot[m])}${days[m].size?` <small style="color:var(--mut)">เฉลี่ย ${fmt(Math.round(tot[m]/days[m].size))}/วัน</small>`:""}</span></div>`).join("")}${none?`<p style="font-size:13px;color:var(--mut)">ไม่มีเวลาระบุ ${fmt(none)} บาท</p>`:""}`}
 
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
@@ -507,7 +507,7 @@ function render(){
   $("status").textContent=sync?(syncErr||"ซิงก์กับ Google Sheets"+(sync.at?" · ล่าสุด "+new Date(sync.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"")):mode==="cloud"?"บันทึกในบัญชี Claude ของคุณ เปิดจากมือถือหรือคอมเครื่องไหนก็เห็นข้อมูลเดียวกัน":mode==="local"?"ข้อมูลเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · สำรองข้อมูลได้ที่ปุ่มตั้งค่า":"กำลังเปิดสมุดบัญชี…";
 }
 function rowHTML(x,showDate){
-  const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
+  const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':x.cl===1?'<span class="tag">รอเบิก</span>':x.cl===2?'<span class="tag ok">เบิกแล้ว</span>':"";
   return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${c}">${icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
