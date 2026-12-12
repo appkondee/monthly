@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>บันทึกเงินเดือน</title>
 <meta name="theme-color" content="#1f3fbf">
+<script>try{const s=JSON.parse(localStorage.getItem("teacher-style")||"{}"),c={blue:"#1f3fbf",pink:"#d6336c",green:"#0f8a6b",purple:"#6741d9",orange:"#e8590c"};if(s.skin&&c[s.skin]){document.documentElement.dataset.skin=s.skin;document.querySelector('meta[name=theme-color]').content=c[s.skin]}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,7 +25,11 @@
 --bg:light-dark(#ffffff,#0c1120);--ink:light-dark(#141a2e,#e7ebf6);--mut:light-dark(#5d6680,#98a2bd);
 --blue:light-dark(#1f3fbf,#86a0ff);--band:light-dark(#1f3fbf,#16244f);--pale:light-dark(#eaf0ff,#17203a);
 --red:light-dark(#d11f2f,#ff6f7a);--rule:light-dark(#dfe6f7,#222c47);--card:light-dark(#ffffff,#121a2e);--ok:light-dark(#1d7a4a,#5fd39a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-skin=pink]{--blue:light-dark(#d6336c,#ff8fb1);--band:light-dark(#d6336c,#4a1830);--pale:light-dark(#ffe8ef,#2a1520)}
+:root[data-skin=green]{--blue:light-dark(#0f8a6b,#5fd3ae);--band:light-dark(#0f8a6b,#0f3329);--pale:light-dark(#e3f6ef,#10241e)}
+:root[data-skin=purple]{--blue:light-dark(#6741d9,#a891ff);--band:light-dark(#6741d9,#2a1d55);--pale:light-dark(#efeaff,#1c1733)}
+:root[data-skin=orange]{--blue:light-dark(#e8590c,#ff9a5c);--band:light-dark(#e8590c,#4a2410);--pale:light-dark(#fff0e6,#2a1a10)}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
 h1,h2,.num{font-family:Anuphan,"IBM Plex Sans Thai",sans-serif}
