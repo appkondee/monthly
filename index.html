@@ -203,7 +203,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="chips" id="cats"></div>
   <div class="dt">
     <div><label class="f" for="date">วันที่</label><input class="inp" id="date" type="date" required></div>
-    <div><label class="f" for="time">เวลา</label><input class="inp" id="time" type="time"></div>
+    <div><label class="f" for="time">เวลา</label><input class="inp" id="time" type="time"><small id="mealHint" style="display:block;font-size:13px;color:var(--mut);margin-top:4px"></small></div>
   </div>
   <label class="f" for="note">บันทึกเพิ่มเติม</label>
   <input class="inp" id="note" maxlength="120" placeholder="เช่น ซื้อกระดาษ A4 ทำใบงาน ม.1">
@@ -318,6 +318,8 @@ const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const ymOf=d=>d.slice(0,7);
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
+const MEALS=[["เช้า","00:00","10:59"],["กลางวัน","11:00","15:59"],["เย็น","16:00","23:59"]];
+const mealOf=tm=>{if(!/^\d{2}:\d{2}/.test(tm||""))return "";const m=MEALS.find(([,f,t])=>tm>=f&&tm<=t);return m?m[0]:""};
 const tmOf=x=>{if(/^\d{2}:\d{2}$/.test(x.tm||""))return x.tm;if(x.ts>1e12){const d=new Date(x.ts);if(d.getFullYear()>2000)return pad(d.getHours())+":"+pad(d.getMinutes())}return ""};
 const shift=(ym,k)=>{let[y,m]=ym.split("-").map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+pad(m)};
 const monName=(ym,long=true)=>{const[y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("th-TH",long?{month:"long",year:"numeric"}:{month:"short"})};
@@ -458,6 +460,13 @@ function autoBudget(){
   settings.cb=r.cb;settings.cbMonth=ym;if(sync){sync.cbDirty=true;saveSync()}persist();
   toast("ปรับงบรายหมวดของเดือนนี้ให้อัตโนมัติแล้ว")}
 
+function mealHint(){const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
+function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)return "";
+  const tot={},cnt={},days={};for(const [m] of MEALS){tot[m]=0;cnt[m]=0;days[m]=new Set()}let none=0;
+  for(const x of f){const m=mealOf(tmOf(x));if(!m){none+=Number(x.a);continue}tot[m]+=Number(x.a);cnt[m]++;days[m].add(x.d)}
+  const mx=Math.max(1,...Object.values(tot));
+  return `<h2>ของกินแยกตามมื้อ</h2>${MEALS.map(([m])=>`<div class="cat"><span class="cl"><i style="color:#e4572e">${svg("food",18)}</i>มื้อ${m}</span><span class="b"><i style="width:${tot[m]/mx*100}%;background:#e4572e"></i></span><span class="v">${fmt(tot[m])}${days[m].size?` <small style="color:var(--mut)">เฉลี่ย ${fmt(Math.round(tot[m]/days[m].size))}/วัน</small>`:""}</span></div>`).join("")}${none?`<p style="font-size:13px;color:var(--mut)">ไม่มีเวลาระบุ ${fmt(none)} บาท</p>`:""}`}
+
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
   const all=allItems(),dep=all.filter(x=>x.t==="in"&&x.c==="เงินเดือน").sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
@@ -498,7 +507,7 @@ function render(){
   $("status").textContent=sync?(syncErr||"ซิงก์กับ Google Sheets"+(sync.at?" · ล่าสุด "+new Date(sync.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"")):mode==="cloud"?"บันทึกในบัญชี Claude ของคุณ เปิดจากมือถือหรือคอมเครื่องไหนก็เห็นข้อมูลเดียวกัน":mode==="local"?"ข้อมูลเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · สำรองข้อมูลได้ที่ปุ่มตั้งค่า":"กำลังเปิดสมุดบัญชี…";
 }
 function rowHTML(x,showDate){
-  const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
+  const c=color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':x.cl===1?'<span class="tag">รอเบิก</span>':x.cl===2?'<span class="tag ok">เบิกแล้ว</span>':"";
   return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${c}">${icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
@@ -531,7 +540,7 @@ function renderSum(a){
   let tip="";
   if(prevO>0&&o>0){const d=(o-prevO)/prevO*100;tip=`รายจ่ายเดือนนี้${d>=0?"สูงกว่า":"ต่ำกว่า"}เดือนก่อน <b>${Math.abs(d).toFixed(0)}%</b> (${fmt(prevO)} → ${fmt(o)} บาท)`}
   $("p-sum").innerHTML=`${periodsHTML()}${budgetHTML(cur)}${tip?`<div class="note">${tip}</div>`:""}
-  ${split(a)}<h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
+  ${split(a)}${mealHTML(a)}<h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
   ${days?`<p style="font-size:14px;color:var(--mut)">เฉลี่ยวันที่มีรายจ่าย ${fmt(Math.round(o/days))} บาท/วัน</p>`:""}
   <h2>รายรับตามหมวด</h2>${bars(a,"in")}
   <h2>ย้อนหลัง 6 เดือน</h2>
@@ -564,7 +573,7 @@ function drawCats(){
     g1.innerHTML=`<span class="gi" style="background:${color("out",FOOD)}">${svg("food",26)}</span>ของกิน`;
     g2.innerHTML=`<span class="gi" style="background:#5d6680">${svg("bag",26)}</span>ไม่ใช่ของกิน`;
     g1.setAttribute("aria-pressed",food);g2.setAttribute("aria-pressed",!food)}
-  $("subLbl").classList.toggle("hide",!isOut||food);
+  $("subLbl").classList.toggle("hide",!isOut||food);mealHint();
   $("cats").classList.toggle("hide",food);
   $("cats").innerHTML=list.map(([c,col,ic])=>`<button type="button" aria-pressed="${c===cat}" data-c="${esc(c)}"><i style="color:${col}">${svg(ic,18)}</i>${esc(c)}</button>`).join("");
 }
@@ -608,7 +617,7 @@ let tt;function toast(msg,undo){$("toastTx").textContent=msg;const b=$("toastBtn
 function csv(){
   const r=allItems().sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  return "﻿"+[["วันที่","เวลา","ประเภท","หมวดหมู่","จำนวนเงิน","บันทึก","เบิกคืน"].join(","),...r.map(x=>[x.d,tmOf(x),x.t==="in"?"รายรับ":"รายจ่าย",q(x.c),x.a,q(x.n),x.cl===1?"รอเบิก":x.cl===2?"เบิกแล้ว":""].join(","))].join("\n");
+  return "﻿"+[["วันที่","เวลา","ประเภท","หมวดหมู่","มื้อ","จำนวนเงิน","บันทึก","เบิกคืน"].join(","),...r.map(x=>[x.d,tmOf(x),x.t==="in"?"รายรับ":"รายจ่าย",q(x.c),x.t==="out"&&x.c===FOOD?mealOf(tmOf(x)):"",x.a,q(x.n),x.cl===1?"รอเบิก":x.cl===2?"เบิกแล้ว":""].join(","))].join("\n");
 }
 /* ---------- push reminders ---------- */
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -666,6 +675,7 @@ $("setBtn").onclick=openSet;$("setDone").onclick=saveSet;
 $("scrim").onclick=close;$("cancelBtn").onclick=close;
 $("txSheet").onsubmit=save;$("delBtn").onclick=del;
 $("typeSeg").onclick=e=>{const b=e.target.closest("button");if(b){type=b.dataset.t;drawType()}};
+$("time").addEventListener("input",mealHint);
 $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
