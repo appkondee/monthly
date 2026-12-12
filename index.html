@@ -37,7 +37,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .top h1{font-size:17px;margin:0;font-weight:600;opacity:.92}
 .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff}
 .ico:hover{background:#ffffff1f}
-.top h1{flex:1}.pay{color:#fff;text-decoration:none;font-size:14px;font-weight:600;background:#ffffff26;border-radius:20px;padding:0 14px;min-height:36px;display:inline-flex;align-items:center;white-space:nowrap}
+.top h1{flex:1}.top .pay+.pay{margin-left:6px}button.pay{border:0;cursor:pointer;font-family:inherit}.pay{color:#fff;text-decoration:none;font-size:14px;font-weight:600;background:#ffffff26;border-radius:20px;padding:0 14px;min-height:36px;display:inline-flex;align-items:center;white-space:nowrap}
 .mon{display:flex;align-items:center;justify-content:center;gap:4px;margin:6px 0 2px}
 .mon b{font:600 17px Anuphan,sans-serif;min-width:9em;text-align:center}
 .bal{text-align:center;margin:8px 0 14px}
@@ -152,8 +152,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 <div class="wrap">
 <header class="cover">
   <div class="top">
-    <h1>บัญชีรายรับรายจ่ายครู</h1>
-    <a class="pay" href="salary.html">เงินเดือน</a>
+    <h1>บัญชีครู</h1>
+    <button class="pay hide" id="slipBtn" type="button">เช็คสลิป</button><a class="pay" href="salary.html">เงินเดือน</a>
     <button class="ico" id="setBtn" aria-label="ตั้งค่า"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="mon">
@@ -275,6 +275,21 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="acts"><button class="btn" id="setDone">เสร็จ</button></div>
 </div>
 
+<div class="sheet" id="slipSheet" aria-label="เช็คสลิป">
+  <div class="grab"></div>
+  <h2>เช็คสลิป</h2>
+  <div class="note" id="slipStatus" style="margin-top:0">กำลังเช็ค…</div>
+  <h2 style="font-size:16px;margin:16px 0 4px">สลิปที่บันทึกล่าสุด</h2>
+  <div id="slipList"></div>
+  <div class="acts" style="flex-wrap:wrap">
+    <a class="btn" id="slipRun" href="#" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%;min-height:50px">ส่งสลิปล่าสุดอีกครั้ง</a>
+    <button type="button" class="btn ghost" id="slipSync">เช็คใหม่</button>
+    <button type="button" class="btn ghost" id="slipClose">ปิด</button>
+  </div>
+  <label class="f" for="scName">ชื่อคำสั่งลัดที่ใช้บันทึกสลิป</label>
+  <input class="inp" id="scName" autocomplete="off">
+  <p style="font-size:13px;color:var(--mut);margin:8px 0 0">ปุ่ม “ส่งสลิปล่าสุดอีกครั้ง” จะเปิดแอพคำสั่งลัดให้อ่านรูปล่าสุดในอัลบั้มแล้วส่งเข้าชีต ส่งซ้ำได้ไม่บันทึกซ้ำ เสร็จแล้วกลับมาที่แอพนี้เพื่อดูผล</p>
+</div>
 <div class="toast" id="toast" role="status"><span id="toastTx"></span><button id="toastBtn" class="hide">เลิกทำ</button></div>
 
 <script>
@@ -340,6 +355,28 @@ function mirrorFood(){try{if(!("caches" in window))return;const t=today();
   const f=(months[ymOf(t)]||[]).filter(x=>x.t==="out"&&x.c===FOOD&&x.d===t).map(x=>({tm:tmOf(x),a:Number(x.a)}));
   caches.open("teacher-state").then(c=>c.put("./__food-today",new Response(JSON.stringify({d:t,f}),{headers:{"content-type":"application/json"}}))).catch(()=>{})}catch(e){}}
 function persist(){saveLocal();scheduleSync()}
+/* ---------- slip check ---------- */
+let slipCheck=null;
+const slipItems=()=>allItems().filter(x=>x.src==="slip").sort((a,b)=>(b.ts||0)-(a.ts||0));
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return "เมื่อสักครู่";if(m<60)return m+" นาทีที่แล้ว";const h=Math.floor(m/60);if(h<24)return h+" ชั่วโมงที่แล้ว";return Math.floor(h/24)+" วันที่แล้ว"};
+function scName(){try{return localStorage.getItem("teacher-scname")||"บันทึกสลิป"}catch(e){return "บันทึกสลิป"}}
+function slipRender(msg){
+  const it=slipItems(),last=it[0];
+  $("slipStatus").innerHTML=msg||(!sync?"ยังไม่ได้เชื่อม Google Sheets":syncErr?esc(syncErr):
+    last&&Date.now()-last.ts<30*60000?`<b>สลิปล่าสุดบันทึกแล้ว</b> ${esc(ago(last.ts))} · ${fmt(last.a)} บาท${last.p?" · "+esc(last.p):""}<br>ถ้าเป็นรายการที่เพิ่งโอน แปลว่าเข้าระบบเรียบร้อย`:
+    `<b>ไม่มีสลิปใหม่ใน 30 นาทีล่าสุด</b>${last?"<br>สลิปล่าสุดที่บันทึกคือ "+esc(ago(last.ts)):""}<br>ถ้าเพิ่งโอนเงิน กด “ส่งสลิปล่าสุดอีกครั้ง”`);
+  $("slipList").innerHTML=it.length?`<div class="book">${it.slice(0,5).map(x=>rowHTML(x,true).replace("</span></span><span class=\"amt","<br><small style='color:var(--mut)'>บันทึก "+esc(ago(x.ts))+"</small></span></span><span class=\"amt")).join("")}</div>`:`<p style="color:var(--mut)">ยังไม่มีสลิปที่บันทึกจากคำสั่งลัด</p>`;
+  $("slipRun").href="shortcuts://run-shortcut?name="+encodeURIComponent(scName());
+}
+async function openSlip(){$("scName").value=scName();slipRender("กำลังเช็คกับ Google Sheets…");open("slipSheet");await doSync();slipRender()}
+function slipAfterSync(){
+  if(!$("slipSheet").classList.contains("on"))return;
+  if(!slipCheck){slipRender();return}
+  const fresh=slipItems().filter(x=>!slipCheck.ids.has(x.id));
+  if(fresh.length){const x=fresh[0];slipCheck=null;slipRender(`<b>บันทึกสลิปใหม่แล้ว</b> · ${fmt(x.a)} บาท${x.p?" · "+esc(x.p):""}${x.c===PENDING?"<br>แตะรายการด้านล่างเพื่อเลือกหมวด":""}`);return}
+  if(Date.now()-slipCheck.at<20000&&!slipCheck.retried){slipCheck.retried=true;setTimeout(doSync,4000);slipRender("กำลังรอผลจากคำสั่งลัด…");return}
+  slipCheck=null;slipRender(`<b>ไม่มีสลิปใหม่เข้าระบบ</b><br>อาจเป็นเพราะ<br>· สลิปนี้บันทึกไปแล้ว (ดูในรายการด้านล่าง)<br>· รูปล่าสุดในอัลบั้มไม่ใช่สลิป หรือเก่าเกินช่วงเวลาที่ตั้งในคำสั่งลัด<br>· ชื่อคำสั่งลัดด้านล่างไม่ตรงกับในแอพคำสั่งลัด`)}
+
 /* ---------- Google Sheets sync ---------- */
 const YKEY="teacher-sync-v1",PENDING="รอจัดหมวด";
 const FIELDS=["id","t","a","c","d","tm","n","cl","ts","src","ref","p"];
@@ -385,12 +422,12 @@ async function doSync(){
     }
     syncErr="";registerPush();
   }catch(e){syncErr=e.code==="bad_key"?"รหัสไม่ตรงกับสคริปต์ ให้เชื่อมต่อใหม่":"ซิงก์ไม่สำเร็จ (ไม่มีเน็ต?) จะลองใหม่เมื่อเปิดแอพ"}
-  syncing=false;render();gsState();openPendingSlip();
+  syncing=false;render();gsState();openPendingSlip();slipAfterSync();
   if(again){again=false;doSync()}
 }
 function gsState(){
   if(!$("gsBox"))return;
-  $("gsOff").classList.toggle("hide",!!sync);$("gsOn").classList.toggle("hide",!sync);
+  $("gsOff").classList.toggle("hide",!!sync);$("gsOn").classList.toggle("hide",!sync);$("slipBtn").classList.toggle("hide",!sync);
   const h=location.hostname,seg=location.pathname.split("/").filter(Boolean)[0];
   $("gsGuide").href=h.endsWith(".github.io")&&seg?`https://github.com/${h.split(".")[0]}/${seg}/blob/main/apps-script/Code.gs`:"#";
   if(sync)$("gsMsg").textContent=syncErr||(syncing?"กำลังซิงก์…":sync.at?"เชื่อมต่อแล้ว · ซิงก์ล่าสุด "+new Date(sync.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"เชื่อมต่อแล้ว");
@@ -676,6 +713,9 @@ $("scrim").onclick=close;$("cancelBtn").onclick=close;
 $("txSheet").onsubmit=save;$("delBtn").onclick=del;
 $("typeSeg").onclick=e=>{const b=e.target.closest("button");if(b){type=b.dataset.t;drawType()}};
 $("time").addEventListener("input",mealHint);
+$("slipBtn").onclick=openSlip;$("slipClose").onclick=close;$("slipSync").onclick=async()=>{slipRender("กำลังเช็คกับ Google Sheets…");await doSync();slipRender()};
+$("slipRun").addEventListener("click",()=>{slipCheck={ids:new Set(slipItems().map(x=>x.id)),at:Date.now()}});
+$("scName").addEventListener("change",()=>{try{localStorage.setItem("teacher-scname",$("scName").value.trim()||"บันทึกสลิป")}catch(e){}slipRender()});
 $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
@@ -690,7 +730,7 @@ document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");i
   for(const t of["list","sum","claim"])$("p-"+t).classList.toggle("hide",t!==tab)};
 document.addEventListener("click",e=>{
   const p=e.target.closest("[data-paid]");if(p){markPaid(p.dataset.paid,p.dataset.ym);return}
-  const r=e.target.closest(".row");if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
+  const r=e.target.closest(".row");if(r&&r.closest("#slipSheet"))close();if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 $("dlBtn").onclick=()=>shareFile("บัญชีครู-"+today()+".csv",csv(),"text/csv");
 $("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings,salary:(()=>{try{return JSON.parse(localStorage.getItem("teacher-salary-v1")||"{}")}catch(e){return{}}})()}),"application/json");
