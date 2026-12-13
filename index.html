@@ -287,6 +287,19 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="acts"><button class="btn" id="setDone">เสร็จ</button></div>
 </div>
 
+<div class="sheet" id="infoSheet" aria-label="อินโฟกราฟิกรายจ่าย">
+  <div class="grab"></div>
+  <h2>อินโฟกราฟิกรายจ่าย</h2>
+  <div class="chips" id="infoPre"><button type="button" data-p="this" aria-pressed="true">เดือนนี้</button><button type="button" data-p="prev" aria-pressed="false">เดือนก่อน</button><button type="button" data-p="q" aria-pressed="false">3 เดือน</button><button type="button" data-p="sal" aria-pressed="false">รอบเงินเดือนล่าสุด</button></div>
+  <div class="dt" style="margin-top:4px">
+    <div><label class="f" for="infoFrom">ตั้งแต่</label><input class="inp" id="infoFrom" type="date"></div>
+    <div><label class="f" for="infoTo">ถึง</label><input class="inp" id="infoTo" type="date"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="infoHide"><span>ซ่อนยอดเงิน แสดงเป็น %<small>เหมาะกับการแชร์ให้คนอื่นดูโดยไม่เห็นตัวเลขจริง</small></span></label>
+  <label class="chk"><input type="checkbox" id="infoInc"><span>แสดงรายรับและเงินคงเหลือ</span></label>
+  <canvas id="infoCv" style="width:100%;margin-top:14px;border-radius:14px;box-shadow:0 2px 12px #0002;background:#fff"></canvas>
+  <div class="acts"><button type="button" class="btn ghost" id="infoClose">ปิด</button><button type="button" class="btn" id="infoShare">แชร์ / บันทึกรูป</button></div>
+</div>
 <div class="sheet" id="slipSheet" aria-label="เช็คสลิป">
   <div class="grab"></div>
   <h2>เช็คสลิป</h2>
@@ -523,6 +536,78 @@ function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)r
   const mx=Math.max(1,...Object.values(tot));
   return `<h2>ของกินแยกตามมื้อ</h2>${MEALS.map(([m,,,mc,mi])=>`<div class="cat"><span class="cl"><i style="color:${mc}">${svg(mi,18)}</i>มื้อ${m}</span><span class="b"><i style="width:${tot[m]/mx*100}%;background:${mc}"></i></span><span class="v">${fmt(tot[m])}${days[m].size?` <small style="color:var(--mut)">เฉลี่ย ${fmt(Math.round(tot[m]/days[m].size))}/วัน</small>`:""}</span></div>`).join("")}${none?`<p style="font-size:13px;color:var(--mut)">ไม่มีเวลาระบุ ${fmt(none)} บาท</p>`:""}`}
 
+/* ---------- infographic export ---------- */
+const SKINC={blue:"#1f3fbf",pink:"#d6336c",green:"#0f8a6b",purple:"#6741d9",orange:"#e8590c"};
+const lastDay=ym=>{const[y,m]=ym.split("-").map(Number);return ym+"-"+pad(new Date(y,m,0).getDate())};
+const minD=(a,b)=>a<b?a:b;
+function infoPreset(p){
+  const t=today();let f,to;
+  if(p==="this"){f=cur+"-01";to=minD(lastDay(cur),t)}
+  else if(p==="prev"){const m=shift(cur,-1);f=m+"-01";to=lastDay(m)}
+  else if(p==="q"){f=shift(cur,-2)+"-01";to=minD(lastDay(cur),t)}
+  else{const per=salaryPeriods()[0];if(!per){toast("ยังไม่มีรายการเงินเดือน");return}
+    f=per.d;to=per.end?new Date(new Date(per.end+"T00:00").getTime()-864e5).toISOString().slice(0,10):t;
+    if(per.end){const d=new Date(per.end+"T00:00");d.setDate(d.getDate()-1);to=d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}}
+  $("infoFrom").value=f;$("infoTo").value=to;
+  for(const c of $("infoPre").children)c.setAttribute("aria-pressed",c.dataset.p===p);drawInfo()}
+function openInfo(){open("infoSheet");infoPreset("this")}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+async function drawInfo(){
+  const from=$("infoFrom").value,to=$("infoTo").value;if(!from||!to)return;
+  const hide=$("infoHide").checked,showInc=$("infoInc").checked;
+  try{await Promise.all([document.fonts.load('700 60px Anuphan'),document.fonts.load('600 30px Anuphan'),document.fonts.load('400 30px "IBM Plex Sans Thai"')])}catch(e){}
+  const W=1080,H=1640,cv=$("infoCv"),g=cv.getContext("2d");cv.width=W;cv.height=H;
+  const band=SKINC[STY.skin]||SKINC.blue,F="Anuphan, 'IBM Plex Sans Thai', sans-serif",B="'IBM Plex Sans Thai', sans-serif";
+  const inR=x=>x.d>=from&&x.d<=to,all=allItems();
+  const ex=all.filter(x=>x.t==="out"&&inR(x)),tot=ex.reduce((s,x)=>s+Number(x.a),0);
+  const inc=all.filter(x=>x.t==="in"&&inR(x)).reduce((s,x)=>s+Number(x.a),0);
+  const by={};for(const x of ex)by[x.c]=(by[x.c]||0)+Number(x.a);
+  const food=by[FOOD]||0,non=tot-food;
+  const end=minD(to,today()),days=Math.max(1,Math.round((new Date(end+"T00:00")-new Date(from+"T00:00"))/864e5)+1);
+  const pc=v=>tot?Math.round(v/tot*100)+"%":"0%",money=v=>fmt(Math.round(v))+" บาท",val=v=>hide?pc(v):money(v)+" · "+pc(v);
+  const emo=c=>c===PENDING?"📝":(EMO[meta("out",c)[2]]||"📦");
+  const dd=d=>new Date(d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"});
+  // background + header
+  g.fillStyle="#ffffff";g.fillRect(0,0,W,H);
+  g.fillStyle=band;g.fillRect(0,0,W,showInc&&!hide?400:350);
+  g.fillStyle="#ffffff";g.textBaseline="alphabetic";g.textAlign="left";
+  g.font="700 62px "+F;g.fillText("ฉันใช้เงินยังไงบ้าง",64,120);
+  g.font="400 32px "+B;g.globalAlpha=.9;g.fillText(dd(from)+" – "+dd(to)+" · "+days+" วัน",64,178);g.globalAlpha=1;
+  g.font="400 30px "+B;g.fillText(hide?"สัดส่วนรายจ่าย":"รายจ่ายรวม",64,250);
+  g.font="700 76px "+F;g.fillText(hide?ex.length+" รายการ":fmt(Math.round(tot))+" บาท",64,325);
+  if(showInc&&!hide){g.font="400 30px "+B;g.fillText("รายรับ "+fmt(Math.round(inc))+" บาท · คงเหลือ "+fmt(Math.round(inc-tot))+" บาท",64,375)}
+  let y=showInc&&!hide?440:390;
+  if(!tot){g.fillStyle="#5d6680";g.font="400 36px "+B;g.textAlign="center";g.fillText("ไม่มีรายจ่ายในช่วงนี้",W/2,y+200);return}
+  // donut: food vs non-food
+  const cx=250,cy=y+190,R=160,T=64;let a0=-Math.PI/2;
+  for(const[v,c]of[[food,"#e4572e"],[non,"#5d6680"]]){if(!v)continue;const a1=a0+v/tot*Math.PI*2;g.beginPath();g.arc(cx,cy,R,a0,a1);g.arc(cx,cy,R-T,a1,a0,true);g.closePath();g.fillStyle=c;g.fill();a0=a1}
+  g.textAlign="center";g.fillStyle="#141a2e";g.font="700 54px "+F;g.fillText(pc(food),cx,cy+12);g.font="400 26px "+B;g.fillStyle="#5d6680";g.fillText("เป็นค่ากิน",cx,cy+50);
+  g.textAlign="left";
+  const lg=[[ "🍽️","ของกิน",food,"#e4572e"],["🛍️","ไม่ใช่ของกิน",non,"#5d6680"]];
+  lg.forEach(([e,n,v,c],i)=>{const ly=cy-80+i*110;g.fillStyle=c;rr(g,470,ly-34,14,64,7);g.fill();
+    g.font="38px "+F;g.fillStyle="#000";g.fillText(e,500,ly+8);g.fillStyle="#141a2e";g.font="600 34px "+F;g.fillText(n,556,ly+4);
+    g.font="400 30px "+B;g.fillStyle="#5d6680";g.fillText(val(v),556,ly+44)});
+  g.fillStyle="#5d6680";g.font="400 28px "+B;g.fillText(hide?"เฉลี่ยวันละ "+(ex.length/days).toFixed(1)+" รายการ":"เฉลี่ยวันละ "+fmt(Math.round(tot/days))+" บาท",470,cy+150);
+  // top categories
+  y=cy+250;g.fillStyle="#141a2e";g.font="700 40px "+F;g.fillText("หมวดที่ใช้มากที่สุด",64,y);y+=30;
+  const top=Object.entries(by).sort((p,q)=>q[1]-p[1]).slice(0,6),mx=top[0][1];
+  top.forEach(([c,v],i)=>{const ry=y+i*72;g.fillStyle=i%2?"#ffffff":"#f5f7fc";rr(g,48,ry,W-96,64,14);g.fill();
+    g.font="38px "+F;g.fillStyle="#000";g.fillText(emo(c),68,ry+46);
+    g.fillStyle="#141a2e";g.font="500 30px "+B;let nm=c;while(g.measureText(nm).width>330&&nm.length>3)nm=nm.slice(0,-2)+"…";g.fillText(nm,124,ry+43);
+    const col=c===PENDING?"#8a8f9c":color("out",c);g.fillStyle="#e8ecf6";rr(g,470,ry+24,250,16,8);g.fill();g.fillStyle=col;rr(g,470,ry+24,Math.max(16,250*v/mx),16,8);g.fill();
+    g.textAlign="right";g.fillStyle="#141a2e";g.font="600 28px "+F;g.fillText(hide?pc(v):fmt(Math.round(v))+" · "+pc(v),W-68,ry+43);g.textAlign="left"});
+  // meals
+  y+=top.length*72+70;
+  const mt={};for(const[m]of MEALS)mt[m]=0;for(const x of ex)if(x.c===FOOD){const m=mealOf(tmOf(x));if(m)mt[m]+=Number(x.a)}
+  if(food){g.fillStyle="#141a2e";g.font="700 40px "+F;g.fillText("ค่ากินแยกตามมื้อ",64,y);y+=28;
+    const tw=(W-96-2*24)/3;MEALS.forEach(([m,,,mc,mi],i)=>{const tx=48+i*(tw+24);g.fillStyle=mc+"1f";rr(g,tx,y,tw,170,22);g.fill();
+      g.textAlign="center";g.font="52px "+F;g.fillStyle="#000";g.fillText(EMO[mi],tx+tw/2,y+70);g.fillStyle=mc;g.font="600 30px "+F;g.fillText("มื้อ"+m,tx+tw/2,y+115);
+      g.fillStyle="#141a2e";g.font="600 28px "+F;g.fillText(hide?(food?Math.round(mt[m]/food*100):0)+"%":fmt(Math.round(mt[m]))+" บาท",tx+tw/2,y+152);g.textAlign="left"});
+    y+=170}
+  // footer
+  g.fillStyle="#8a8f9c";g.font="400 24px "+B;g.textAlign="center";g.fillText("สร้างด้วยแอพบัญชีครู · "+new Date().toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"}),W/2,H-40);g.textAlign="left";
+}
+
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
   const all=allItems(),dep=all.filter(x=>x.t==="in"&&x.c==="เงินเดือน").sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
@@ -595,7 +680,7 @@ function renderSum(a){
   const days=a.length?new Set(a.filter(x=>x.t==="out").map(x=>x.d)).size:0;
   let tip="";
   if(prevO>0&&o>0){const d=(o-prevO)/prevO*100;tip=`รายจ่ายเดือนนี้${d>=0?"สูงกว่า":"ต่ำกว่า"}เดือนก่อน <b>${Math.abs(d).toFixed(0)}%</b> (${fmt(prevO)} → ${fmt(o)} บาท)`}
-  $("p-sum").innerHTML=`${periodsHTML()}${budgetHTML(cur)}${tip?`<div class="note">${tip}</div>`:""}
+  $("p-sum").innerHTML=`<button type="button" class="btn" id="infoBtn" style="width:100%;min-height:48px;margin-top:6px">ส่งออกเป็นอินโฟกราฟิก</button>${periodsHTML()}${budgetHTML(cur)}${tip?`<div class="note">${tip}</div>`:""}
   ${split(a)}${mealHTML(a)}<h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
   ${days?`<p style="font-size:14px;color:var(--mut)">เฉลี่ยวันที่มีรายจ่าย ${fmt(Math.round(o/days))} บาท/วัน</p>`:""}
   <h2>รายรับตามหมวด</h2>${bars(a,"in")}
@@ -746,7 +831,14 @@ $("scName").addEventListener("change",()=>{try{localStorage.setItem("teacher-scn
 $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
-$("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet()});
+$("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet();if(e.target.id==="infoBtn")openInfo()});
+$("infoPre").onclick=e=>{const b=e.target.closest("button");if(b)infoPreset(b.dataset.p)};
+for(const id of ["infoFrom","infoTo","infoHide","infoInc"])$(id).addEventListener("change",()=>{if(id==="infoFrom"||id==="infoTo")for(const c of $("infoPre").children)c.setAttribute("aria-pressed",false);drawInfo()});
+$("infoClose").onclick=close;
+$("infoShare").onclick=()=>{const cv=$("infoCv");cv.toBlob(async blob=>{if(!blob){toast("สร้างรูปไม่สำเร็จ");return}
+  const name="รายจ่าย-"+$("infoFrom").value+"-ถึง-"+$("infoTo").value+".png";
+  try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"รายจ่ายของฉัน"});return}}catch(err){if(err&&err.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},"image/png")};
 $("cbAutoBtn").onclick=()=>{const r=suggestBudgets();if(!r){toast("ยังไม่มีรายจ่ายย้อนหลัง ต้องมีอย่างน้อย 1 เดือน");return}
   for(const i of $("cbList").querySelectorAll("input"))i.value=r.cb[i.dataset.c]||"";
   $("cbNote").textContent=basisText(r.ms)+" · ตรวจหรือแก้ตัวเลขได้ แล้วกด “เสร็จ” เพื่อบันทึก"};
