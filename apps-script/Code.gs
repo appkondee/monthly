@@ -145,9 +145,18 @@ function slip_(text) {
   if (!s.ok) return s.msg;
   const items = readAll_();
   const nr = r => String(r || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+  // เลขอ้างอิงใกล้กันมาก (อ่านผิด 1–2 ตัว) หรือสลิปไม่มีเลขอ้างอิง → ถือว่าเป็นสลิปเดียวกัน
+  const near = (a, b) => {
+    a = nr(a); b = nr(b);
+    if (!a || !b) return false;
+    if (a === b || a[0] === 'H' || b[0] === 'H') return true;
+    if (a.length !== b.length) return false;
+    let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+    return d <= 2;
+  };
   const dup = items.some(x => x.src === 'slip' && (
     (x.ref && nr(x.ref) === nr(s.ref)) ||
-    (Number(x.a) === s.a && x.d === s.d && x.tm && x.tm === s.tm && norm_(x.p) === norm_(s.p))
+    (Number(x.a) === s.a && x.d === s.d && x.tm && x.tm === s.tm && norm_(x.p) === norm_(s.p) && near(x.ref, s.ref))
   ));
   if (dup) return 'สลิปนี้บันทึกไปแล้ว (' + fmt_(s.a) + ' บาท)';
   const cat = (s.p && rules_()[norm_(s.p)]) || PENDING;
