@@ -124,6 +124,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 .per .pb i{display:block;height:100%}.per .pb .sal{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
 .per .pl{font-size:13px;color:var(--mut)}.per.now{background:linear-gradient(90deg,var(--pale),transparent);margin:0 -16px;padding:10px 16px}
 .lg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin:4px 0 2px;flex-wrap:wrap}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.hp{display:inline-block;font-size:12px;font-weight:600;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}
+.today{margin-top:12px;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.45}.today b{font-size:16px}.today small{display:block;opacity:.85;font-size:12px}
 .dt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
 .btn.sm{min-height:36px;font-size:14px;border-radius:10px;padding:0 12px}
 #gsBox .btn.ghost,#pushBox .btn.ghost{background:var(--card);border:1px solid var(--blue)}
@@ -608,6 +610,25 @@ async function drawInfo(){
   g.fillStyle="#8a8f9c";g.font="400 24px "+B;g.textAlign="center";g.fillText("สร้างด้วยแอพบัญชีครู · "+new Date().toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"}),W/2,H-40);g.textAlign="left";
 }
 
+/* ---------- today vs daily average ---------- */
+const isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const varOut=x=>x.t==="out"&&!FIXEDCAT.includes(x.c);
+let AVG=0;
+function dailyAvg(){
+  const t=today(),sums={};let first=null;
+  for(const x of allItems()){if(!varOut(x)||x.d>=t)continue;sums[x.d]=(sums[x.d]||0)+Number(x.a);if(!first||x.d<first)first=x.d}
+  if(!first)return 0;
+  const end=new Date(t+"T00:00"),s=new Date(end);s.setDate(s.getDate()-30);const f=new Date(first+"T00:00");const st=s>f?s:f;
+  let n=0,tot=0;for(const d=new Date(st);d<end;d.setDate(d.getDate()+1)){tot+=sums[isoD(d)]||0;n++}
+  return n?tot/n:0}
+const mixHex=(a,b,k)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,"0")).join("");
+function heat(v){
+  if(!(AVG>0))return null;const r=v/AVG;
+  if(r<=1)return{bg:"#1d9a5b",fg:"#fff",txt:v?"ต่ำกว่าเฉลี่ย "+Math.round((1-r)*100)+"%":"ไม่มีรายจ่าย"};
+  const k=Math.min(1,(r-1)/1.5);
+  return{bg:mixHex("#f7b0b0","#7a0010",k),fg:k>.3?"#fff":"#6a0010",txt:"เกินเฉลี่ย "+Math.round((r-1)*100)+"%"}}
+const dayVar=d=>allItems().filter(x=>x.d===d&&varOut(x)).reduce((s,x)=>s+Number(x.a),0);
+
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
   const all=allItems(),dep=all.filter(x=>x.t==="in"&&x.c==="เงินเดือน").sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
@@ -640,6 +661,9 @@ function render(){
   if(bud>0){const p=Math.min(100,o/bud*100);m.className="meter"+(o>bud?" over":"");
     m.innerHTML=`<div style="display:flex;justify-content:space-between"><span>ใช้ไป ${p.toFixed(0)}% ของงบ ${fmt(bud)}</span><span>${o>bud?"เกินงบ "+fmt(o-bud):"เหลือ "+fmt(bud-o)}</span></div><div class="bar"><i style="width:${p}%"></i></div>`;}
   else m.innerHTML=`<button id="budLink">+ ตั้งงบรายจ่ายต่อเดือน</button>`;
+  AVG=dailyAvg();
+  if(cur===ymOf(today())&&AVG>0){const tv=dayVar(today()),h=heat(tv);
+    m.innerHTML+=`<div class="today" style="background:${h.bg};color:${h.fg}">วันนี้ใช้ไป <b>${fmt(Math.round(tv))}</b> บาท · เฉลี่ยวันละ ${fmt(Math.round(AVG))} บาท<br><b>${h.txt}</b><small>เทียบกับ 30 วันก่อนหน้า ไม่นับค่าผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกัน</small></div>`}
   const hot=budgetStatus(cur).filter(r=>r.p>=.8);
   if(hot.length)m.innerHTML+=`<div style="margin-top:8px;font-size:13px">${hot.map(r=>`${r.s>r.b?"เกินงบ":r.p>=1?"ครบงบ":"ใกล้เกินงบ"}: ${esc(r.c)} ${Math.round(r.p*100)}%`).join(" · ")}</div>`;
   const pend=allItems().filter(x=>x.t==="out"&&x.cl===1);
@@ -660,7 +684,8 @@ function renderList(a){
   const g={};for(const x of r)(g[x.d]=g[x.d]||[]).push(x);
   const np=a.filter(x=>x.c===PENDING).length;
   $("list").innerHTML=(np?`<div class="note" style="margin:6px 0 4px">มี <b>${np}</b> รายการจากสลิปที่ยังไม่ได้เลือกหมวด แตะรายการเพื่อเลือก แอพจะจำไว้ใช้กับร้านเดิมครั้งหน้า</div>`:"")+Object.keys(g).map(d=>{const net=sum(g[d],"in")-sum(g[d],"out");
-    return `<div class="day"><h3><span>${new Date(d+"T00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short"})}</span><span>${net>=0?"+":"−"}${fmt(Math.abs(net))}</span></h3><div class="book">${g[d].map(x=>rowHTML(x,false)).join("")}</div></div>`}).join("");
+    const hh=heat(dayVar(d));
+    return `<div class="day"><h3><span>${new Date(d+"T00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short"})}${hh?`<span class="hp" style="background:${hh.bg};color:${hh.fg}">${hh.txt}</span>`:""}</span><span>${net>=0?"+":"−"}${fmt(Math.abs(net))}</span></h3><div class="book">${g[d].map(x=>rowHTML(x,false)).join("")}</div></div>`}).join("");
 }
 function bars(a,t){
   const tot=sum(a,t),by={};for(const x of a.filter(x=>x.t===t))by[x.c]=(by[x.c]||0)+Number(x.a);
