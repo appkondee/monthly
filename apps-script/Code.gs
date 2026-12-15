@@ -54,7 +54,7 @@ function handle_(q) {
       if (q.cb && typeof q.cb === 'object') props.setProperty('CB', JSON.stringify(q.cb));
       return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0), cb: JSON.parse(props.getProperty('CB') || 'null') });
     }
-    if (q.text != null) return text_(slip_(String(q.text)));
+    if (q.text != null) return text_(q.mode === 'scan' ? scan_(String(q.text)) : slip_(String(q.text)));
     return json_({ ok: false, err: 'bad_op' });
   } finally {
     lock.releaseLock();
@@ -140,7 +140,7 @@ function setRule_(name, cat) {
 function norm_(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 /* ---------- รับสลิปจากคำสั่งลัด ---------- */
-function slip_(text) {
+function slip_(text, quiet) {
   const s = parseSlip(text);
   if (!s.ok) return s.msg;
   const items = readAll_();
@@ -162,12 +162,27 @@ function slip_(text) {
   const cat = (s.p && rules_()[norm_(s.p)]) || PENDING;
   const now = Date.now();
   const it = {
-    id: 's' + now.toString(36), t: 'out', a: s.a, c: cat, d: s.d, tm: s.tm,
+    id: 's' + now.toString(36) + Math.random().toString(36).slice(2, 6), t: 'out', a: s.a, c: cat, d: s.d, tm: s.tm,
     n: s.p ? 'โอนให้ ' + s.p : 'จากสลิป', cl: 0, ts: now, src: 'slip', ref: s.ref, p: s.p
   };
   applyOps_([{ op: 'put', item: it }]);
-  try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
+  if (!quiet) try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
   return 'บันทึก ' + fmt_(s.a) + ' บาท' + (s.p ? ' · ' + s.p : '') + ' · ' + (cat === PENDING ? 'แตะในแอพเพื่อเลือกหมวด' : 'หมวด ' + cat);
+}
+// เช็คสลิปที่ขาด: รับข้อความหลายสลิปคั่นด้วย =====SLIP===== บันทึกเฉพาะใบที่ยังไม่มี แล้วสรุปผล
+function scan_(text) {
+  const parts = String(text).split(/=+\s*SLIP\s*=+/i).map(t => t.trim()).filter(Boolean);
+  let dup = 0;
+  const added = [];
+  parts.forEach(t => {
+    const r = slip_(t, true);
+    if (r.indexOf('บันทึก ') === 0) added.push(r.replace(/^บันทึก /, '').split(' · ').slice(0, 2).join(' '));
+    else if (r.indexOf('สลิปนี้บันทึกไปแล้ว') === 0) dup++;
+  });
+  if (added.length) try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
+  const found = added.length + dup;
+  if (!found) return 'ไม่พบสลิปในรูปที่ส่งมา (' + parts.length + ' รูป)';
+  return 'เจอสลิป ' + found + ' ใบ · บันทึกไว้แล้ว ' + dup + ' ใบ' + (added.length ? ' · ขาด ' + added.length + ' ใบ บันทึกให้แล้ว: ' + added.join(', ') : ' · ครบแล้ว ไม่มีสลิปขาด');
 }
 function fmt_(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 

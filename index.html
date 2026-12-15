@@ -310,6 +310,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div id="slipList"></div>
   <div class="acts" style="flex-wrap:wrap">
     <a class="btn" id="slipRun" href="#" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%;min-height:50px">ส่งสลิปล่าสุดอีกครั้ง</a>
+    <a class="btn ghost" id="slipScan" href="#" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 100%;min-height:50px">เช็คสลิปที่ขาด (ย้อนหลัง 10 ชั่วโมง)</a>
     <button type="button" class="btn ghost" id="slipSync">เช็คใหม่</button>
     <button type="button" class="btn ghost" id="slipClose">ปิด</button>
   </div>
@@ -393,6 +394,7 @@ function persist(){saveLocal();scheduleSync()}
 let slipCheck=null;
 const slipItems=()=>allItems().filter(x=>x.src==="slip").sort((a,b)=>(b.ts||0)-(a.ts||0));
 const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return "เมื่อสักครู่";if(m<60)return m+" นาทีที่แล้ว";const h=Math.floor(m/60);if(h<24)return h+" ชั่วโมงที่แล้ว";return Math.floor(h/24)+" วันที่แล้ว"};
+function scanName(){try{return localStorage.getItem("teacher-scanname")||"เช็คสลิปย้อนหลัง"}catch(e){return "เช็คสลิปย้อนหลัง"}}
 function scName(){try{return localStorage.getItem("teacher-scname")||"บันทึกสลิป"}catch(e){return "บันทึกสลิป"}}
 function slipRender(msg){
   const it=slipItems(),last=it[0];
@@ -400,15 +402,17 @@ function slipRender(msg){
     last&&Date.now()-last.ts<30*60000?`<b>สลิปล่าสุดบันทึกแล้ว</b> ${esc(ago(last.ts))} · ${fmt(last.a)} บาท${last.p?" · "+esc(last.p):""}<br>ถ้าเป็นรายการที่เพิ่งโอน แปลว่าเข้าระบบเรียบร้อย`:
     `<b>ไม่มีสลิปใหม่ใน 30 นาทีล่าสุด</b>${last?"<br>สลิปล่าสุดที่บันทึกคือ "+esc(ago(last.ts)):""}<br>ถ้าเพิ่งโอนเงิน กด “ส่งสลิปล่าสุดอีกครั้ง”`);
   $("slipList").innerHTML=it.length?`<div class="book">${it.slice(0,5).map(x=>rowHTML(x,true).replace("</span></span><span class=\"amt","<br><small style='color:var(--mut)'>บันทึก "+esc(ago(x.ts))+"</small></span></span><span class=\"amt")).join("")}</div>`:`<p style="color:var(--mut)">ยังไม่มีสลิปที่บันทึกจากคำสั่งลัด</p>`;
-  $("slipRun").href="shortcuts://run-shortcut?name="+encodeURIComponent(scName());
+  $("slipRun").href="shortcuts://run-shortcut?name="+encodeURIComponent(scName());$("slipScan").href="shortcuts://run-shortcut?name="+encodeURIComponent(scanName());
 }
 async function openSlip(){$("scName").value=scName();slipRender("กำลังเช็คกับ Google Sheets…");open("slipSheet");await doSync();slipRender()}
 function slipAfterSync(){
   if(!$("slipSheet").classList.contains("on"))return;
   if(!slipCheck){slipRender();return}
   const fresh=slipItems().filter(x=>!slipCheck.ids.has(x.id));
+  if(fresh.length&&slipCheck.scan){slipCheck=null;slipRender(`<b>เจอสลิปที่ขาด ${fresh.length} ใบ บันทึกให้แล้ว</b><br>${fresh.slice(0,8).map(x=>"· "+fmt(x.a)+" บาท"+(x.p?" "+esc(x.p):"")).join("<br>")}${fresh.some(x=>x.c===PENDING)?"<br>แตะรายการด้านล่างเพื่อเลือกหมวด":""}`);return}
   if(fresh.length){const x=fresh[0];slipCheck=null;slipRender(`<b>บันทึกสลิปใหม่แล้ว</b> · ${fmt(x.a)} บาท${x.p?" · "+esc(x.p):""}${x.c===PENDING?"<br>แตะรายการด้านล่างเพื่อเลือกหมวด":""}`);return}
   if(Date.now()-slipCheck.at<20000&&!slipCheck.retried){slipCheck.retried=true;setTimeout(doSync,4000);slipRender("กำลังรอผลจากคำสั่งลัด…");return}
+  if(slipCheck.scan){slipCheck=null;slipRender(`<b>ไม่มีสลิปขาด</b> สลิปใน 10 ชั่วโมงล่าสุดบันทึกครบแล้ว<br><small>ถ้าแน่ใจว่ายังขาด ให้เช็กว่ามีคำสั่งลัดชื่อ “${esc(scanName())}” ในแอพคำสั่งลัด</small>`);return}
   slipCheck=null;slipRender(`<b>ไม่มีสลิปใหม่เข้าระบบ</b><br>อาจเป็นเพราะ<br>· สลิปนี้บันทึกไปแล้ว (ดูในรายการด้านล่าง)<br>· รูปล่าสุดในอัลบั้มไม่ใช่สลิป หรือเก่าเกินช่วงเวลาที่ตั้งในคำสั่งลัด<br>· ชื่อคำสั่งลัดด้านล่างไม่ตรงกับในแอพคำสั่งลัด`)}
 
 /* ---------- Google Sheets sync ---------- */
@@ -852,6 +856,7 @@ $("skinSw").onclick=e=>{const b=e.target.closest("button");if(b){STY.skin=b.data
 $("iconSeg").onclick=e=>{const b=e.target.closest("button");if(b){STY.icons=b.dataset.ic;saveStyle()}};
 $("slipBtn").onclick=openSlip;$("slipClose").onclick=close;$("slipSync").onclick=async()=>{slipRender("กำลังเช็คกับ Google Sheets…");await doSync();slipRender()};
 $("slipRun").addEventListener("click",()=>{slipCheck={ids:new Set(slipItems().map(x=>x.id)),at:Date.now()}});
+$("slipScan").addEventListener("click",()=>{slipCheck={ids:new Set(slipItems().map(x=>x.id)),at:Date.now(),scan:true};slipRender("กำลังเช็คสลิปย้อนหลัง… เสร็จแล้วกลับมาที่แอพนี้")});
 $("scName").addEventListener("change",()=>{try{localStorage.setItem("teacher-scname",$("scName").value.trim()||"บันทึกสลิป")}catch(e){}slipRender()});
 $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
