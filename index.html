@@ -529,7 +529,7 @@ function budgetHTML(ym){const st=budgetStatus(ym);
 const FIXEDCAT=["ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
 function suggestBudgets(){
   const base=ymOf(today()),ms=[1,2,3].map(k=>shift(base,-k)).filter(m=>items(m).some(x=>x.t==="out"));
-  if(!ms.length)return null;const cb={};
+  if(!ms.length)return templateBudgets(base);const cb={};
   const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length,mxv=c=>Math.max(...ms.map(m=>catSpent(m)[c]||0));
   const inc=settings.inc>0?settings.inc:ms.reduce((s,m)=>s+items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0),0)/ms.length;
   if(inc>0){
@@ -546,13 +546,26 @@ function suggestBudgets(){
     const b=FIXEDCAT.includes(c)?Math.max(...v):v.reduce((a,x)=>a+x,0)/ms.length*1.05;
     cb[c]=Math.ceil(b/100)*100}
   return{cb,ms}}
+const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":12,"อบรม/พัฒนาตนเอง":6,"อื่นๆ":12}};
+function templateBudgets(ym){
+  const inc=settings.inc>0?settings.inc:items(ym).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0);
+  if(!(inc>0))return null;
+  const cb={},sp=catSpent(ym),up=v=>Math.ceil(v/100)*100,dn=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
+  let fixed=0;for(const c of FIXEDCAT)if(sp[c]){cb[c]=up(sp[c]);fixed+=cb[c]}
+  const spend=Math.floor(inc*.8/100)*100,room=Math.max(0,spend-fixed);
+  const wT=Math.min(inc*.3,room*3/8),nT=room-wT;
+  let need=0,want=0;
+  for(const[c,w]of Object.entries(TPL.need)){cb[c]=dn(nT*w/50);need+=cb[c]}
+  for(const[c,w]of Object.entries(TPL.want)){cb[c]=dn(wT*w/30);want+=cb[c]}
+  for(const c in cb)if(!cb[c])delete cb[c];
+  return{cb,ms:[],mode:"save",tpl:true,inc,spend,fixed,need,want,kN:1,kW:1}}
 const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน"];
 const pcI=(v,i)=>Math.round(v/i*100)+"%";
 function saveText(r){const i=r.inc,left=r.spend-r.fixed-r.need-r.want,w=[];
   if(r.fixed>i*.4)w.push("ค่าผ่อนและภาระประจำรวม "+pcI(r.fixed,i)+" ของรายรับ เกิน 40% ควรเลี่ยงการก่อหนี้เพิ่ม");
   if(r.kN<1)w.push("รายจ่ายจำเป็นที่ผ่านมาเกินงบที่เหลือ งบหมวดจำเป็นจึงถูกลดเหลือ "+Math.round(r.kN*100)+"% ของที่เคยใช้");
   if(r.kW<1)w.push("หมวดตามใจ (ทำบุญ อบรม อื่นๆ) ถูกลดเหลือ "+Math.round(r.kW*100)+"% ของที่เคยใช้");
-  return `ใช้หลักออมก่อนใช้ 50/30/20 · ${settings.inc>0?"รายรับ":"รายรับเฉลี่ย"} ${fmt(Math.round(i))} บาท/เดือน → ออมก่อน 20% (${fmt(Math.round(i-r.spend))}) เหลืองบใช้จ่าย ${fmt(r.spend)} บาท
+  return `${r.tpl?"ยังไม่มีรายจ่ายย้อนหลัง จึงแบ่งตามสัดส่วนมาตรฐาน"+(r.fixed?" (ค่าผ่อนใช้ยอดที่จดเดือนนี้)":" (ยังไม่มีค่าผ่อน ถ้ามี จดก่อนแล้วกดคำนวณใหม่)")+"\n":""}ใช้หลักออมก่อนใช้ 50/30/20 · ${settings.inc>0?"รายรับ":"รายรับเฉลี่ย"} ${fmt(Math.round(i))} บาท/เดือน → ออมก่อน 20% (${fmt(Math.round(i-r.spend))}) เหลืองบใช้จ่าย ${fmt(r.spend)} บาท
 แบ่งเป็น ค่าผ่อน/ภาระประจำ ${fmt(r.fixed)} (${pcI(r.fixed,i)}) · จำเป็น ${fmt(r.need)} (${pcI(r.need,i)}) · ตามใจ ${fmt(r.want)} (${pcI(r.want,i)})${left>=100?" · เหลือเก็บเพิ่มได้อีก "+fmt(left):""}${w.length?"\n⚠️ "+w.join("\n⚠️ "):""}`}
 function basisText(ms){const n=[...ms].sort().map(m=>monName(m,false));
   return "คิดจากรายจ่ายเฉลี่ย "+(n.length>1?n[0]+"–"+n[n.length-1]:n[0])+" บวกเผื่อ 5% ปัดขึ้นหลักร้อย · หมวดผ่อน/ประกันใช้ยอดสูงสุด"}
@@ -924,7 +937,7 @@ $("infoShare").onclick=()=>{const cv=$("infoCv");cv.toBlob(async blob=>{if(!blob
   const name="รายจ่าย-"+$("infoFrom").value+"-ถึง-"+$("infoTo").value+".png";
   try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"รายจ่ายของฉัน"});return}}catch(err){if(err&&err.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},"image/png")};
-$("cbAutoBtn").onclick=()=>{settings.inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);const r=suggestBudgets();if(!r){toast("ยังไม่มีรายจ่ายย้อนหลัง ต้องมีอย่างน้อย 1 เดือน");return}
+$("cbAutoBtn").onclick=()=>{settings.inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);const r=suggestBudgets();if(!r){toast("ใส่รายรับต่อเดือนก่อน แล้วกดคำนวณอีกครั้ง");$("incSet").focus();return}
   for(const i of $("cbList").querySelectorAll("input"))i.value=r.cb[i.dataset.c]||"";
   if(r.mode==="save")$("budget").value=r.spend;
   $("cbNote").textContent=(r.mode==="save"?saveText(r):basisText(r.ms)+" (ยังไม่มีรายรับ จึงคิดจากที่ใช้จริง บันทึกเงินเดือนเพื่อให้คิดตามหลักออม)")+"\nตรวจหรือแก้ตัวเลขได้ แล้วกด “เสร็จ” เพื่อบันทึก"};
