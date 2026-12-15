@@ -95,6 +95,11 @@ h2{font-size:19px;margin:18px 0 8px}
 .legend{font-size:13px;color:var(--mut);display:flex;gap:14px;margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
 .note{background:var(--pale);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.cal .wd{text-align:center;font-size:12px;color:var(--mut);padding-bottom:2px}
+.cd{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:0;padding:0;font-size:14px;line-height:1.1;background:var(--pale);color:var(--ink)}
+.cd small{font-size:10px;opacity:.9}.cd.fu{opacity:.45}.cd.td{outline:2.5px solid var(--ink);outline-offset:1px}
+.calsum{display:flex;gap:8px;margin-top:8px}.calsum div{flex:1;background:var(--pale);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--mut)}.calsum b{display:block;font-size:18px;color:var(--ink)}
 .btn{background:var(--blue);color:#fff;border-radius:14px;padding:0 18px;font-weight:600}
 .btn.ghost{background:var(--pale);color:var(--blue)}
 .btn.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
@@ -234,6 +239,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="seg" id="iconSeg"><button type="button" data-ic="line" aria-pressed="true" style="flex:1">เส้นเรียบ</button><button type="button" data-ic="emoji" aria-pressed="false" style="flex:1">ภาพสีสัน 🍜🚗💰</button></div>
   <label class="f" for="budget">งบรายจ่ายต่อเดือน (บาท)</label>
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
+  <label class="f" for="dayGoal">เป้าใช้จ่ายต่อวัน (บาท) · เว้นว่าง = คิดจากงบรายเดือน</label>
+  <input class="inp" id="dayGoal" inputmode="decimal" placeholder="เช่น 300">
   <label class="f">งบรายหมวดต่อเดือน (เว้นว่าง = ไม่ตั้ง) · แอพจะเตือนเมื่อใช้ถึง 80%</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost sm" id="cbAutoBtn">คำนวณงบให้อัตโนมัติ</button></div>
   <p id="cbNote" class="hint" style="font-size:13px;color:var(--mut);margin:0 0 8px"></p>
@@ -633,6 +640,32 @@ function heat(v){
   return{bg:mixHex("#f7b0b0","#7a0010",k),fg:k>.3?"#fff":"#6a0010",txt:"เกินเฉลี่ย "+Math.round((r-1)*100)+"%"}}
 const dayVar=d=>allItems().filter(x=>x.d===d&&varOut(x)).reduce((s,x)=>s+Number(x.a),0);
 
+/* ---------- spending calendar vs daily goal ---------- */
+function dayGoal(ym){
+  if(settings.dg>0)return{v:settings.dg,src:"เป้าที่ตั้งไว้"};
+  const[y,m]=ym.split("-").map(Number),dim=new Date(y,m,0).getDate();
+  if(settings.budget>0){const fx=items(ym).filter(x=>x.t==="out"&&FIXEDCAT.includes(x.c)).reduce((s,x)=>s+Number(x.a),0),v=(settings.budget-fx)/dim;
+    if(v>0)return{v,src:"งบเดือนละ "+fmt(settings.budget)+" หักค่าผ่อน/ประกันแล้ว"}}
+  if(AVG>0)return{v:AVG,src:"ค่าเฉลี่ย 30 วันที่ผ่านมา"};
+  return null}
+const kfmt=v=>v>=1000?(v/1000).toFixed(1).replace(/\.0$/,"")+"k":String(Math.round(v));
+function goalCol(v,g){const r=v/g;
+  if(r<=1)return{bg:mixHex("#1d9a5b","#0b6b3a",1-r),fg:"#fff",txt:v?"ต่ำกว่าเป้า "+Math.round((1-r)*100)+"%":"ไม่มีรายจ่าย"};
+  const k=Math.min(1,(r-1)/1.5);return{bg:mixHex("#f7b0b0","#7a0010",k),fg:k>.3?"#fff":"#6a0010",txt:"เกินเป้า "+Math.round((r-1)*100)+"%"}}
+function calSums(ym){const s={};for(const x of items(ym))if(varOut(x))s[x.d]=(s[x.d]||0)+Number(x.a);return s}
+function calHTML(ym){
+  const g=dayGoal(ym),[y,m]=ym.split("-").map(Number),dim=new Date(y,m,0).getDate(),first=new Date(y,m-1,1).getDay(),t=today(),S=calSums(ym);
+  let cells="อา จ อ พ พฤ ศ ส".split(" ").map(w=>`<span class="wd">${w}</span>`).join("")+"<span></span>".repeat(first),ok=0,n=0,streak=0;
+  for(let d=1;d<=dim;d++){const ds=ym+"-"+pad(d),v=S[ds]||0,fut=ds>t,c=!fut&&g?goalCol(v,g.v):null;
+    if(!fut&&ds<t&&g){n++;if(v<=g.v){ok++;streak++}else streak=0}
+    cells+=`<button type="button" class="cd${fut?" fu":""}${ds===t?" td":""}" data-cd="${ds}"${c?` style="background:${c.bg};color:${c.fg}"`:""}><b>${d}</b><small>${fut?"&nbsp;":v?kfmt(v):"–"}</small></button>`}
+  if(!g)return `<h2>ปฏิทินการใช้เงิน</h2><p style="color:var(--mut)">ยังไม่มีเป้า ตั้ง “เป้าใช้จ่ายต่อวัน” หรือ “งบรายจ่ายต่อเดือน” ที่ปุ่มตั้งค่า แล้วปฏิทินจะบอกว่าแต่ละวันทำตามเป้าได้ไหม</p><div class="cal">${cells}</div>`;
+  return `<h2>ปฏิทินการใช้เงิน</h2>
+  <div class="calsum"><div><b>${fmt(Math.round(g.v))}</b>เป้าต่อวัน (บาท)</div><div><b>${n?ok+"/"+n:"–"}</b>วันที่ทำได้ตามเป้า</div><div><b>${streak}</b>วันติดกันล่าสุด</div></div>
+  <div class="cal">${cells}</div>
+  <div class="lg" style="margin-top:8px"><span><i style="background:#1d9a5b"></i>ไม่เกินเป้า</span><span><i style="background:#f7b0b0"></i>เกินนิดหน่อย</span><span><i style="background:#7a0010"></i>เกินมาก</span></div>
+  <p style="font-size:12px;color:var(--mut);margin:4px 0 0">เป้าคิดจาก${esc(g.src)} · ไม่นับค่าผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกัน · แตะวันเพื่อดูรายละเอียด</p>`}
+
 /* ---------- salary rounds vs spending ---------- */
 function salaryPeriods(){
   const all=allItems(),dep=all.filter(x=>x.t==="in"&&x.c==="เงินเดือน").sort((a,b)=>a.d.localeCompare(b.d)||tmOf(a).localeCompare(tmOf(b)));
@@ -709,7 +742,7 @@ function renderSum(a){
   const days=a.length?new Set(a.filter(x=>x.t==="out").map(x=>x.d)).size:0;
   let tip="";
   if(prevO>0&&o>0){const d=(o-prevO)/prevO*100;tip=`รายจ่ายเดือนนี้${d>=0?"สูงกว่า":"ต่ำกว่า"}เดือนก่อน <b>${Math.abs(d).toFixed(0)}%</b> (${fmt(prevO)} → ${fmt(o)} บาท)`}
-  $("p-sum").innerHTML=`<button type="button" class="btn" id="infoBtn" style="width:100%;min-height:48px;margin-top:6px">ส่งออกเป็นอินโฟกราฟิก</button>${periodsHTML()}${budgetHTML(cur)}${tip?`<div class="note">${tip}</div>`:""}
+  $("p-sum").innerHTML=`<button type="button" class="btn" id="infoBtn" style="width:100%;min-height:48px;margin-top:6px">ส่งออกเป็นอินโฟกราฟิก</button>${calHTML(cur)}${periodsHTML()}${budgetHTML(cur)}${tip?`<div class="note">${tip}</div>`:""}
   ${split(a)}${mealHTML(a)}<h2>รายจ่ายตามหมวด</h2>${bars(a,"out")}
   ${days?`<p style="font-size:14px;color:var(--mut)">เฉลี่ยวันที่มีรายจ่าย ${fmt(Math.round(o/days))} บาท/วัน</p>`:""}
   <h2>รายรับตามหมวด</h2>${bars(a,"in")}
@@ -832,12 +865,13 @@ function saveStyle(){try{localStorage.setItem("teacher-style",JSON.stringify(STY
   if(STY.skin==="blue")delete document.documentElement.dataset.skin;else document.documentElement.dataset.skin=STY.skin;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=c[STY.skin]||c.blue;
   styleUI();render();for(const i of $("cbList").querySelectorAll(".cbr i")){const c2=i.parentElement.querySelector("input").dataset.c;i.innerHTML=icon("out",c2,18)}}
-function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";
+function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";
   $("cbAuto").checked=!!settings.cbAuto;$("cbNote").textContent="";
   const cb=settings.cb||{};$("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${cb[c]||""}" placeholder="ไม่ตั้ง"></label>`).join("");
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
   open("setSheet")}
 function saveSet(){const v=Math.max(0,parseFloat(String($("budget").value).replace(/,/g,""))||0);let ch=false;if(v!==settings.budget){settings.budget=v;ch=true}
+  const dg=Math.max(0,parseFloat(String($("dayGoal").value).replace(/,/g,""))||0);if(dg!==(settings.dg||0)){settings.dg=dg;ch=true}
   const cb={};for(const i of $("cbList").querySelectorAll("input")){const n=parseFloat(String(i.value).replace(/,/g,""));if(n>0)cb[i.dataset.c]=Math.round(n)}
   if(JSON.stringify(cb)!==JSON.stringify(settings.cb||{})){settings.cb=cb;ch=true;if(sync){sync.cbDirty=true;saveSync()}}
   const au=$("cbAuto").checked;if(au!==!!settings.cbAuto){settings.cbAuto=au;ch=true}if(au){settings.cbMonth=ymOf(today());ch=true}
@@ -861,7 +895,9 @@ $("scName").addEventListener("change",()=>{try{localStorage.setItem("teacher-scn
 $("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
 $("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet()};
-$("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet();if(e.target.id==="infoBtn")openInfo()});
+$("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet();if(e.target.id==="infoBtn")openInfo();
+  const cd=e.target.closest("[data-cd]");if(cd){const ds=cd.dataset.cd,v=calSums(ymOf(ds))[ds]||0,g=dayGoal(ymOf(ds)),dn=new Date(ds+"T00:00").toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"});
+    toast(ds>today()?dn+" · ยังไม่ถึงวัน":dn+" ใช้ "+fmt(Math.round(v))+" บาท"+(g?" · เป้า "+fmt(Math.round(g.v))+" · "+goalCol(v,g.v).txt:""))}});
 $("infoPre").onclick=e=>{const b=e.target.closest("button");if(b)infoPreset(b.dataset.p)};
 for(const id of ["infoFrom","infoTo","infoHide","infoInc"])$(id).addEventListener("change",()=>{if(id==="infoFrom"||id==="infoTo")for(const c of $("infoPre").children)c.setAttribute("aria-pressed",false);drawInfo()});
 $("infoClose").onclick=close;
