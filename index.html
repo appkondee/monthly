@@ -187,7 +187,6 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="list" aria-selected="true">รายการ</button>
   <button role="tab" data-tab="sum" aria-selected="false">สรุป</button>
-  <button role="tab" data-tab="claim" aria-selected="false">รอเบิกคืน<span class="cnt hide" id="claimCnt"></span></button>
 </nav>
 
 <section class="pane" id="p-list">
@@ -200,7 +199,6 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div id="list"></div>
 </section>
 <section class="pane hide" id="p-sum"></section>
-<section class="pane hide" id="p-claim"></section>
 <p class="status" id="status">กำลังเปิดสมุดบัญชี…</p>
 </div>
 
@@ -222,7 +220,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   </div>
   <label class="f" for="note">บันทึกเพิ่มเติม</label>
   <input class="inp" id="note" maxlength="120" placeholder="เช่น ซื้อกระดาษ A4 ทำใบงาน ม.1">
-  <label class="chk" id="claimWrap"><input type="checkbox" id="claim"><span>เบิกคืนได้<small>เช่น ค่ารักษาพยาบาล ค่าเล่าเรียนบุตร ค่าเดินทางไปราชการ — จะแสดงในแท็บ “รอเบิกคืน”</small></span></label>
+  <label class="chk hide" id="claimWrap"><input type="checkbox" id="claim"><span>เบิกคืนได้<small>เช่น ค่ารักษาพยาบาล ค่าเล่าเรียนบุตร ค่าเดินทางไปราชการ — จะแสดงในแท็บ “รอเบิกคืน”</small></span></label>
   <div class="acts">
     <button type="button" class="btn danger hide" id="delBtn">ลบ</button>
     <button type="button" class="btn ghost" id="cancelBtn">ยกเลิก</button>
@@ -703,14 +701,12 @@ function render(){
     m.innerHTML+=`<div class="today" style="background:${h.bg};color:${h.fg}">วันนี้ใช้ไป <b>${fmt(Math.round(tv))}</b> บาท · เฉลี่ยวันละ ${fmt(Math.round(AVG))} บาท<br><b>${h.txt}</b><small>เทียบกับ 30 วันก่อนหน้า ไม่นับค่าผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกัน</small></div>`}
   const hot=budgetStatus(cur).filter(r=>r.p>=.8);
   if(hot.length)m.innerHTML+=`<div style="margin-top:8px;font-size:13px">${hot.map(r=>`${r.s>r.b?"เกินงบ":r.p>=1?"ครบงบ":"ใกล้เกินงบ"}: ${esc(r.c)} ${Math.round(r.p*100)}%`).join(" · ")}</div>`;
-  const pend=allItems().filter(x=>x.t==="out"&&x.cl===1);
-  $("claimCnt").textContent=pend.length;$("claimCnt").classList.toggle("hide",!pend.length);
-  renderList(a);renderSum(a);renderClaim(pend);
+  renderList(a);renderSum(a);
   $("status").textContent=sync?(syncErr||"ซิงก์กับ Google Sheets"+(sync.at?" · ล่าสุด "+new Date(sync.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"")):mode==="cloud"?"บันทึกในบัญชี Claude ของคุณ เปิดจากมือถือหรือคอมเครื่องไหนก็เห็นข้อมูลเดียวกัน":mode==="local"?"ข้อมูลเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · สำรองข้อมูลได้ที่ปุ่มตั้งค่า":"กำลังเปิดสมุดบัญชี…";
 }
 function rowHTML(x,showDate){
   const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
-  const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':x.cl===1?'<span class="tag">รอเบิก</span>':x.cl===2?'<span class="tag ok">เบิกแล้ว</span>':"";
+  const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':"";
   return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
@@ -784,7 +780,7 @@ function drawType(){
   for(const b of $("typeSeg").children)b.setAttribute("aria-pressed",b.dataset.t===type);
   if(!CATS[type].some(c=>c[0]===cat))cat=CATS[type][0][0];
   drawCats();
-  $("claimWrap").classList.toggle("hide",type!=="out");
+  
 }
 function removeItem(ym,id){const a=items(ym),k=a.findIndex(x=>x.id===id);if(k<0)return null;const[r]=a.splice(k,1);months[ym]=a;return r}
 function putItem(x){const ym=ymOf(x.d);(months[ym]=months[ym]||[]).push(x);return ym}
@@ -912,7 +908,7 @@ $("q").oninput=()=>renderList(items(cur));
 $("flt").onclick=e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;for(const c of $("flt").children)c.setAttribute("aria-pressed",c===b);renderList(items(cur))};
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.tab;
   for(const c of document.querySelectorAll(".tabs button"))c.setAttribute("aria-selected",c===b);
-  for(const t of["list","sum","claim"])$("p-"+t).classList.toggle("hide",t!==tab)};
+  for(const t of["list","sum"])$("p-"+t).classList.toggle("hide",t!==tab)};
 document.addEventListener("click",e=>{
   const p=e.target.closest("[data-paid]");if(p){markPaid(p.dataset.paid,p.dataset.ym);return}
   const r=e.target.closest(".row");if(r&&r.closest("#slipSheet"))close();if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
