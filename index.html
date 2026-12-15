@@ -239,6 +239,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
   <label class="f" for="dayGoal">เป้าใช้จ่ายต่อวัน (บาท) · เว้นว่าง = คิดจากงบรายเดือน</label>
   <input class="inp" id="dayGoal" inputmode="decimal" placeholder="เช่น 300">
+  <label class="f" for="incSet">รายรับต่อเดือนที่ใช้คำนวณงบ (บาท) · เว้นว่าง = เฉลี่ยจากที่บันทึก 3 เดือน</label>
+  <input class="inp" id="incSet" inputmode="decimal" placeholder="เช่น 30000">
   <label class="f">งบรายหมวดต่อเดือน (เว้นว่าง = ไม่ตั้ง) · แอพจะเตือนเมื่อใช้ถึง 80%</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost sm" id="cbAutoBtn">คำนวณงบตามหลักการออม</button></div>
   <p id="cbNote" class="hint" style="font-size:13px;color:var(--mut);margin:0 0 8px;white-space:pre-line"></p>
@@ -529,7 +531,7 @@ function suggestBudgets(){
   const base=ymOf(today()),ms=[1,2,3].map(k=>shift(base,-k)).filter(m=>items(m).some(x=>x.t==="out"));
   if(!ms.length)return null;const cb={};
   const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length,mxv=c=>Math.max(...ms.map(m=>catSpent(m)[c]||0));
-  const inc=ms.reduce((s,m)=>s+items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0),0)/ms.length;
+  const inc=settings.inc>0?settings.inc:ms.reduce((s,m)=>s+items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0),0)/ms.length;
   if(inc>0){
     const up=v=>Math.ceil(v/100)*100,dn=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
     let fixed=0;for(const c of FIXEDCAT){const v=mxv(c);if(v){cb[c]=up(v);fixed+=cb[c]}}
@@ -550,7 +552,7 @@ function saveText(r){const i=r.inc,left=r.spend-r.fixed-r.need-r.want,w=[];
   if(r.fixed>i*.4)w.push("ค่าผ่อนและภาระประจำรวม "+pcI(r.fixed,i)+" ของรายรับ เกิน 40% ควรเลี่ยงการก่อหนี้เพิ่ม");
   if(r.kN<1)w.push("รายจ่ายจำเป็นที่ผ่านมาเกินงบที่เหลือ งบหมวดจำเป็นจึงถูกลดเหลือ "+Math.round(r.kN*100)+"% ของที่เคยใช้");
   if(r.kW<1)w.push("หมวดตามใจ (ทำบุญ อบรม อื่นๆ) ถูกลดเหลือ "+Math.round(r.kW*100)+"% ของที่เคยใช้");
-  return `ใช้หลักออมก่อนใช้ 50/30/20 · รายรับเฉลี่ย ${fmt(Math.round(i))} บาท/เดือน → ออมก่อน 20% (${fmt(Math.round(i-r.spend))}) เหลืองบใช้จ่าย ${fmt(r.spend)} บาท
+  return `ใช้หลักออมก่อนใช้ 50/30/20 · ${settings.inc>0?"รายรับ":"รายรับเฉลี่ย"} ${fmt(Math.round(i))} บาท/เดือน → ออมก่อน 20% (${fmt(Math.round(i-r.spend))}) เหลืองบใช้จ่าย ${fmt(r.spend)} บาท
 แบ่งเป็น ค่าผ่อน/ภาระประจำ ${fmt(r.fixed)} (${pcI(r.fixed,i)}) · จำเป็น ${fmt(r.need)} (${pcI(r.need,i)}) · ตามใจ ${fmt(r.want)} (${pcI(r.want,i)})${left>=100?" · เหลือเก็บเพิ่มได้อีก "+fmt(left):""}${w.length?"\n⚠️ "+w.join("\n⚠️ "):""}`}
 function basisText(ms){const n=[...ms].sort().map(m=>monName(m,false));
   return "คิดจากรายจ่ายเฉลี่ย "+(n.length>1?n[0]+"–"+n[n.length-1]:n[0])+" บวกเผื่อ 5% ปัดขึ้นหลักร้อย · หมวดผ่อน/ประกันใช้ยอดสูงสุด"}
@@ -881,13 +883,14 @@ function saveStyle(){try{localStorage.setItem("teacher-style",JSON.stringify(STY
   if(STY.skin==="blue")delete document.documentElement.dataset.skin;else document.documentElement.dataset.skin=STY.skin;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=c[STY.skin]||c.blue;
   styleUI();render();for(const i of $("cbList").querySelectorAll(".cbr i")){const c2=i.parentElement.querySelector("input").dataset.c;i.innerHTML=icon("out",c2,18)}}
-function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";
+function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";$("incSet").value=settings.inc||"";
   $("cbAuto").checked=!!settings.cbAuto;$("cbNote").textContent="";
   const cb=settings.cb||{};$("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${cb[c]||""}" placeholder="ไม่ตั้ง"></label>`).join("");
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
   open("setSheet")}
 function saveSet(){const v=Math.max(0,parseFloat(String($("budget").value).replace(/,/g,""))||0);let ch=false;if(v!==settings.budget){settings.budget=v;ch=true}
   const dg=Math.max(0,parseFloat(String($("dayGoal").value).replace(/,/g,""))||0);if(dg!==(settings.dg||0)){settings.dg=dg;ch=true}
+  const inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);if(inc!==(settings.inc||0)){settings.inc=inc;ch=true}
   const cb={};for(const i of $("cbList").querySelectorAll("input")){const n=parseFloat(String(i.value).replace(/,/g,""));if(n>0)cb[i.dataset.c]=Math.round(n)}
   if(JSON.stringify(cb)!==JSON.stringify(settings.cb||{})){settings.cb=cb;ch=true;if(sync){sync.cbDirty=true;saveSync()}}
   const au=$("cbAuto").checked;if(au!==!!settings.cbAuto){settings.cbAuto=au;ch=true}if(au){settings.cbMonth=ymOf(today());ch=true}
@@ -921,7 +924,7 @@ $("infoShare").onclick=()=>{const cv=$("infoCv");cv.toBlob(async blob=>{if(!blob
   const name="รายจ่าย-"+$("infoFrom").value+"-ถึง-"+$("infoTo").value+".png";
   try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"รายจ่ายของฉัน"});return}}catch(err){if(err&&err.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},"image/png")};
-$("cbAutoBtn").onclick=()=>{const r=suggestBudgets();if(!r){toast("ยังไม่มีรายจ่ายย้อนหลัง ต้องมีอย่างน้อย 1 เดือน");return}
+$("cbAutoBtn").onclick=()=>{settings.inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);const r=suggestBudgets();if(!r){toast("ยังไม่มีรายจ่ายย้อนหลัง ต้องมีอย่างน้อย 1 เดือน");return}
   for(const i of $("cbList").querySelectorAll("input"))i.value=r.cb[i.dataset.c]||"";
   if(r.mode==="save")$("budget").value=r.spend;
   $("cbNote").textContent=(r.mode==="save"?saveText(r):basisText(r.ms)+" (ยังไม่มีรายรับ จึงคิดจากที่ใช้จริง บันทึกเงินเดือนเพื่อให้คิดตามหลักออม)")+"\nตรวจหรือแก้ตัวเลขได้ แล้วกด “เสร็จ” เพื่อบันทึก"};
