@@ -95,6 +95,12 @@ h2{font-size:19px;margin:18px 0 8px}
 .legend{font-size:13px;color:var(--mut);display:flex;gap:14px;margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
 .note{background:var(--pale);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:10px}
+.stl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.stl button{background:var(--pale);border:2px solid transparent;border-radius:12px;padding:8px 10px;text-align:left;font-size:12px;color:var(--mut);min-height:0;line-height:1.35}
+.stl button b{display:block;font-size:15px;color:var(--ink)}.stl button[aria-pressed=true]{border-color:var(--blue)}.stl button[aria-pressed=true] b{color:var(--blue)}
+.plan{font-size:13px;color:var(--mut);margin-bottom:6px}.plan:empty{display:none}
+.pbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--pale);margin:4px 0 6px}.pbar i{display:block;height:100%}
+.plg{display:flex;flex-wrap:wrap;gap:4px 12px}.plg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}.plg b{color:var(--ink)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
 .cal .wd{text-align:center;font-size:12px;color:var(--mut);padding-bottom:2px}
 .cd{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:0;padding:0;font-size:14px;line-height:1.1;background:var(--pale);color:var(--ink)}
@@ -235,17 +241,17 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="sw" id="skinSw"><button type="button" data-skin="blue" style="background:#1f3fbf" aria-label="ฟ้า"></button><button type="button" data-skin="pink" style="background:#d6336c" aria-label="ชมพู"></button><button type="button" data-skin="green" style="background:#0f8a6b" aria-label="เขียว"></button><button type="button" data-skin="purple" style="background:#6741d9" aria-label="ม่วง"></button><button type="button" data-skin="orange" style="background:#e8590c" aria-label="ส้ม"></button></div>
   <label class="f">รูปไอคอน</label>
   <div class="seg" id="iconSeg"><button type="button" data-ic="line" aria-pressed="true" style="flex:1">เส้นเรียบ</button><button type="button" data-ic="emoji" aria-pressed="false" style="flex:1">ภาพสีสัน 🍜🚗💰</button></div>
+  <label class="f" for="incSet">ตัวช่วยตั้งงบ · ใส่เงินเดือนแล้วเลือกสไตล์ แอพคำนวณงบให้ทันที</label>
+  <input class="inp" id="incSet" inputmode="decimal" placeholder="เงินเดือนสุทธิต่อเดือน เช่น 30000">
+  <div class="stl" id="stlSeg"></div>
+  <div id="cbNote" class="plan"></div>
   <label class="f" for="budget">งบรายจ่ายต่อเดือน (บาท)</label>
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
   <label class="f" for="dayGoal">เป้าใช้จ่ายต่อวัน (บาท) · เว้นว่าง = คิดจากงบรายเดือน</label>
   <input class="inp" id="dayGoal" inputmode="decimal" placeholder="เช่น 300">
-  <label class="f" for="incSet">รายรับต่อเดือนที่ใช้คำนวณงบ (บาท) · เว้นว่าง = เฉลี่ยจากที่บันทึก 3 เดือน</label>
-  <input class="inp" id="incSet" inputmode="decimal" placeholder="เช่น 30000">
   <label class="f">งบรายหมวดต่อเดือน (เว้นว่าง = ไม่ตั้ง) · แอพจะเตือนเมื่อใช้ถึง 80%</label>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost sm" id="cbAutoBtn">คำนวณงบตามหลักการออม</button></div>
-  <p id="cbNote" class="hint" style="font-size:13px;color:var(--mut);margin:0 0 8px;white-space:pre-line"></p>
   <div id="cbList" class="cbl"></div>
-  <label class="chk"><input type="checkbox" id="cbAuto"><span>ปรับงบใหม่ทุกต้นเดือนอัตโนมัติ<small>ออมก่อน 20% ของรายรับเฉลี่ย 3 เดือนล่าสุด หมวดผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกันใช้ยอดจริง ที่เหลือแบ่งให้หมวดจำเป็นก่อน แล้วจึงหมวดตามใจไม่เกิน 30%</small></span></label>
+  <label class="chk"><input type="checkbox" id="cbAuto"><span>ปรับงบใหม่ทุกต้นเดือนอัตโนมัติ<small>คิดงบใหม่ทุกวันที่ 1 จากเงินเดือนและสไตล์ที่เลือกไว้ ค่าผ่อนใช้ยอดที่จดจริง</small></span></label>
   <label class="f">Google Sheets และอ่านสลิปอัตโนมัติ</label>
   <div class="note" id="gsBox">
     <div id="gsOff">
@@ -527,53 +533,55 @@ function budgetHTML(ym){const st=budgetStatus(ym);
 
 /* ---------- automatic category budgets ---------- */
 const FIXEDCAT=["ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
-function suggestBudgets(){
-  const base=ymOf(today()),ms=[1,2,3].map(k=>shift(base,-k)).filter(m=>items(m).some(x=>x.t==="out"));
-  if(!ms.length)return templateBudgets(base);const cb={};
-  const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length,mxv=c=>Math.max(...ms.map(m=>catSpent(m)[c]||0));
-  const inc=settings.inc>0?settings.inc:ms.reduce((s,m)=>s+items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0),0)/ms.length;
-  if(inc>0){
-    const up=v=>Math.ceil(v/100)*100,dn=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
-    let fixed=0;for(const c of FIXEDCAT){const v=mxv(c);if(v){cb[c]=up(v);fixed+=cb[c]}}
-    const spend=Math.floor(inc*.8/100)*100,room=Math.max(0,spend-fixed);
-    const want=EXPCATS.map(e=>e[0]).filter(c=>!FIXEDCAT.includes(c)&&!NEEDCAT.includes(c));
-    const tN=NEEDCAT.reduce((s,c)=>s+avg(c),0),kN=tN>room?room/tN:1;
-    let need=0;for(const c of NEEDCAT){const v=avg(c);if(v){cb[c]=kN<1?dn(v*kN):up(v);need+=cb[c]}}
-    const wCap=Math.max(0,Math.min(room-need,inc*.3)),tW=want.reduce((s,c)=>s+avg(c),0),kW=tW>wCap?wCap/tW:1;
-    let wnt=0;for(const c of want){const v=avg(c);if(v){cb[c]=kW<1?dn(v*kW):up(v);if(!cb[c])delete cb[c];else wnt+=cb[c]}}
-    return{cb,ms,mode:"save",inc,spend,fixed,need,want:wnt,kN,kW}}
-  for(const [c] of EXPCATS){const v=ms.map(m=>catSpent(m)[c]||0);if(!v.some(Boolean))continue;
-    const b=FIXEDCAT.includes(c)?Math.max(...v):v.reduce((a,x)=>a+x,0)/ms.length*1.05;
-    cb[c]=Math.ceil(b/100)*100}
-  return{cb,ms}}
-const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":12,"อบรม/พัฒนาตนเอง":6,"อื่นๆ":12}};
-function templateBudgets(ym){
-  const inc=settings.inc>0?settings.inc:items(ym).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0);
-  if(!(inc>0))return null;
-  const cb={},sp=catSpent(ym),up=v=>Math.ceil(v/100)*100,dn=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
-  let fixed=0;for(const c of FIXEDCAT)if(sp[c]){cb[c]=up(sp[c]);fixed+=cb[c]}
-  const spend=Math.floor(inc*.8/100)*100,room=Math.max(0,spend-fixed);
-  const wT=Math.min(inc*.3,room*3/8),nT=room-wT;
-  let need=0,want=0;
-  for(const[c,w]of Object.entries(TPL.need)){cb[c]=dn(nT*w/50);need+=cb[c]}
-  for(const[c,w]of Object.entries(TPL.want)){cb[c]=dn(wT*w/30);want+=cb[c]}
-  for(const c in cb)if(!cb[c])delete cb[c];
-  return{cb,ms:[],mode:"save",tpl:true,inc,spend,fixed,need,want,kN:1,kW:1}}
+const STYLES=[
+  {id:"easy",n:"สบายๆ",d:"จำเป็น 60 · ตามใจ 30 · ออม 10",save:.1,want:.3},
+  {id:"bal",n:"สมดุล",d:"จำเป็น 50 · ตามใจ 30 · ออม 20",save:.2,want:.3},
+  {id:"saver",n:"ออมจริงจัง",d:"จำเป็น 50 · ตามใจ 20 · ออม 30",save:.3,want:.2},
+  {id:"max",n:"ประหยัดสุด",d:"จำเป็น 50 · ตามใจ 10 · ออม 40",save:.4,want:.1},
+  {id:"hist",n:"ตามที่ใช้จริง",d:"แบ่งตามรายจ่ายจริง · ออม 20",save:.2,want:.3,hist:true}];
+const styleOf=id=>STYLES.find(x=>x.id===id)||STYLES[1];
 const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน"];
+const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":12,"อบรม/พัฒนาตนเอง":6,"อื่นๆ":12}};
+const up100=v=>Math.ceil(v/100)*100,dn100=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
+const histMonths=()=>{const b=ymOf(today());return[1,2,3].map(k=>shift(b,-k)).filter(m=>items(m).some(x=>x.t==="out"))};
+const incOf=m=>items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0);
+function incGuess(){if(settings.inc>0)return settings.inc;
+  const ms=histMonths().filter(m=>incOf(m)>0);if(ms.length)return ms.reduce((s,m)=>s+incOf(m),0)/ms.length;
+  return incOf(ymOf(today()))}
+function planBudget(inc,sid){
+  if(!(inc>0))return null;const st=styleOf(sid),cb={},spend=Math.floor(inc*(1-st.save)/100)*100;
+  const ms=st.hist?histMonths():[],tpl=!ms.length;
+  const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length;
+  const fx=c=>tpl?catSpent(ymOf(today()))[c]||0:Math.max(...ms.map(m=>catSpent(m)[c]||0));
+  let fixed=0;for(const c of FIXEDCAT){const v=fx(c);if(v){cb[c]=up100(v);fixed+=cb[c]}}
+  const room=Math.max(0,spend-fixed);let need=0,want=0,kN=1,kW=1;
+  if(tpl){const wT=Math.min(inc*st.want,room*st.want/(1-st.save)),nT=room-wT;
+    for(const[c,w]of Object.entries(TPL.need)){cb[c]=dn100(nT*w/50);need+=cb[c]}
+    for(const[c,w]of Object.entries(TPL.want)){cb[c]=dn100(wT*w/30);want+=cb[c]}}
+  else{const wl=EXPCATS.map(e=>e[0]).filter(c=>!FIXEDCAT.includes(c)&&!NEEDCAT.includes(c));
+    const tN=NEEDCAT.reduce((s,c)=>s+avg(c),0);kN=tN>room?room/tN:1;
+    for(const c of NEEDCAT){const v=avg(c);if(v){cb[c]=kN<1?dn100(v*kN):up100(v);need+=cb[c]}}
+    const wCap=Math.max(0,Math.min(room-need,inc*st.want)),tW=wl.reduce((s,c)=>s+avg(c),0);kW=tW>wCap?wCap/tW:1;
+    for(const c of wl){const v=avg(c);if(v){cb[c]=kW<1?dn100(v*kW):up100(v);want+=cb[c]}}}
+  for(const c in cb)if(!cb[c])delete cb[c];
+  return{cb,st,tpl,histMiss:st.hist&&tpl,inc,spend,fixed,need,want,kN,kW}}
 const pcI=(v,i)=>Math.round(v/i*100)+"%";
-function saveText(r){const i=r.inc,left=r.spend-r.fixed-r.need-r.want,w=[];
+function planHTML(r){const i=r.inc,save=i-r.fixed-r.need-r.want,w=[];
+  if(r.histMiss)w.push("ยังไม่มีรายจ่ายย้อนหลัง จึงแบ่งตามสัดส่วนมาตรฐานแทน");
   if(r.fixed>i*.4)w.push("ค่าผ่อนและภาระประจำรวม "+pcI(r.fixed,i)+" ของรายรับ เกิน 40% ควรเลี่ยงการก่อหนี้เพิ่ม");
-  if(r.kN<1)w.push("รายจ่ายจำเป็นที่ผ่านมาเกินงบที่เหลือ งบหมวดจำเป็นจึงถูกลดเหลือ "+Math.round(r.kN*100)+"% ของที่เคยใช้");
-  if(r.kW<1)w.push("หมวดตามใจ (ทำบุญ อบรม อื่นๆ) ถูกลดเหลือ "+Math.round(r.kW*100)+"% ของที่เคยใช้");
-  return `${r.tpl?"ยังไม่มีรายจ่ายย้อนหลัง จึงแบ่งตามสัดส่วนมาตรฐาน"+(r.fixed?" (ค่าผ่อนใช้ยอดที่จดเดือนนี้)":" (ยังไม่มีค่าผ่อน ถ้ามี จดก่อนแล้วกดคำนวณใหม่)")+"\n":""}ใช้หลักออมก่อนใช้ 50/30/20 · ${settings.inc>0?"รายรับ":"รายรับเฉลี่ย"} ${fmt(Math.round(i))} บาท/เดือน → ออมก่อน 20% (${fmt(Math.round(i-r.spend))}) เหลืองบใช้จ่าย ${fmt(r.spend)} บาท
-แบ่งเป็น ค่าผ่อน/ภาระประจำ ${fmt(r.fixed)} (${pcI(r.fixed,i)}) · จำเป็น ${fmt(r.need)} (${pcI(r.need,i)}) · ตามใจ ${fmt(r.want)} (${pcI(r.want,i)})${left>=100?" · เหลือเก็บเพิ่มได้อีก "+fmt(left):""}${w.length?"\n⚠️ "+w.join("\n⚠️ "):""}`}
-function basisText(ms){const n=[...ms].sort().map(m=>monName(m,false));
-  return "คิดจากรายจ่ายเฉลี่ย "+(n.length>1?n[0]+"–"+n[n.length-1]:n[0])+" บวกเผื่อ 5% ปัดขึ้นหลักร้อย · หมวดผ่อน/ประกันใช้ยอดสูงสุด"}
+  if(r.fixed>r.spend)w.push("ค่าผ่อนเกินงบใช้จ่ายของสไตล์นี้ ลองเลือกสไตล์ที่ออมน้อยลง");
+  if(r.kN<1)w.push("รายจ่ายจำเป็นที่ผ่านมาเกินงบ จึงลดเหลือ "+Math.round(r.kN*100)+"% ของที่เคยใช้");
+  if(r.kW<1)w.push("หมวดตามใจถูกลดเหลือ "+Math.round(r.kW*100)+"% ของที่เคยใช้");
+  const seg=[[r.fixed,"#6c4ab6","ค่าผ่อน/ประจำ"],[r.need,"#e4572e","จำเป็น"],[r.want,"#f3a712","ตามใจ"],[Math.max(0,save),"#1d9a5b","ออม"]];
+  return `<div class="pbar">${seg.map(([v,c])=>v>0?`<i style="width:${v/i*100}%;background:${c}"></i>`:"").join("")}</div>
+  <div class="plg">${seg.map(([v,c,n])=>`<span><i style="background:${c}"></i>${n} <b>${fmt(v)}</b> (${pcI(v,i)})</span>`).join("")}</div>
+  <div style="margin-top:4px">${r.tpl?"สัดส่วนมาตรฐาน":"คิดจากรายจ่ายจริง 3 เดือน"}${r.fixed?" · ค่าผ่อนใช้ยอดที่จดไว้":" · ยังไม่มีค่าผ่อน ถ้ามี ให้จดก่อนแล้วเลือกสไตล์อีกครั้ง"} · แก้ตัวเลขด้านล่างได้ แล้วกด “เสร็จ”</div>
+  ${w.map(x=>`<div>⚠️ ${x}</div>`).join("")}`}
 function autoBudget(){
   if(!settings.cbAuto)return;const ym=ymOf(today());if(settings.cbMonth===ym)return;
-  const r=suggestBudgets();if(!r)return;
-  settings.cb=r.cb;settings.cbMonth=ym;if(r.mode==="save")settings.budget=r.spend;if(sync){sync.cbDirty=true;saveSync()}persist();
-  toast("ปรับงบรายหมวดของเดือนนี้ให้อัตโนมัติแล้ว")}
+  const r=planBudget(incGuess(),settings.style);if(!r)return;
+  settings.cb=r.cb;settings.budget=r.spend;settings.cbMonth=ym;if(sync){sync.cbDirty=true;saveSync()}persist();
+  toast("ปรับงบของเดือนนี้ตามสไตล์ “"+r.st.n+"” แล้ว")}
 
 function mealHint(){const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
 function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)return "";
@@ -897,13 +905,13 @@ function saveStyle(){try{localStorage.setItem("teacher-style",JSON.stringify(STY
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=c[STY.skin]||c.blue;
   styleUI();render();for(const i of $("cbList").querySelectorAll(".cbr i")){const c2=i.parentElement.querySelector("input").dataset.c;i.innerHTML=icon("out",c2,18)}}
 function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";$("incSet").value=settings.inc||"";
-  $("cbAuto").checked=!!settings.cbAuto;$("cbNote").textContent="";
+  $("cbAuto").checked=!!settings.cbAuto;$("cbNote").innerHTML="";selStyle=settings.style||"bal";stlUI();
   const cb=settings.cb||{};$("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${cb[c]||""}" placeholder="ไม่ตั้ง"></label>`).join("");
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
   open("setSheet")}
 function saveSet(){const v=Math.max(0,parseFloat(String($("budget").value).replace(/,/g,""))||0);let ch=false;if(v!==settings.budget){settings.budget=v;ch=true}
   const dg=Math.max(0,parseFloat(String($("dayGoal").value).replace(/,/g,""))||0);if(dg!==(settings.dg||0)){settings.dg=dg;ch=true}
-  const inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);if(inc!==(settings.inc||0)){settings.inc=inc;ch=true}
+  const inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);if(inc!==(settings.inc||0)){settings.inc=inc;ch=true}if(selStyle!==(settings.style||"bal")){settings.style=selStyle;ch=true}
   const cb={};for(const i of $("cbList").querySelectorAll("input")){const n=parseFloat(String(i.value).replace(/,/g,""));if(n>0)cb[i.dataset.c]=Math.round(n)}
   if(JSON.stringify(cb)!==JSON.stringify(settings.cb||{})){settings.cb=cb;ch=true;if(sync){sync.cbDirty=true;saveSync()}}
   const au=$("cbAuto").checked;if(au!==!!settings.cbAuto){settings.cbAuto=au;ch=true}if(au){settings.cbMonth=ymOf(today());ch=true}
@@ -937,10 +945,15 @@ $("infoShare").onclick=()=>{const cv=$("infoCv");cv.toBlob(async blob=>{if(!blob
   const name="รายจ่าย-"+$("infoFrom").value+"-ถึง-"+$("infoTo").value+".png";
   try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"รายจ่ายของฉัน"});return}}catch(err){if(err&&err.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},"image/png")};
-$("cbAutoBtn").onclick=()=>{settings.inc=Math.max(0,parseFloat(String($("incSet").value).replace(/,/g,""))||0);const r=suggestBudgets();if(!r){toast("ใส่รายรับต่อเดือนก่อน แล้วกดคำนวณอีกครั้ง");$("incSet").focus();return}
+let selStyle="bal";
+function stlUI(){$("stlSeg").innerHTML=STYLES.map(x=>`<button type="button" data-st="${x.id}" aria-pressed="${x.id===selStyle}"><b>${x.n}</b>${x.d}</button>`).join("")}
+function applyPlan(){const v=parseFloat(String($("incSet").value).replace(/,/g,""))||0;
+  if(!(v>0)){$("cbNote").innerHTML="ใส่เงินเดือนก่อน แล้วแอพจะคำนวณงบให้";return}
+  const r=planBudget(v,selStyle);$("budget").value=r.spend;
   for(const i of $("cbList").querySelectorAll("input"))i.value=r.cb[i.dataset.c]||"";
-  if(r.mode==="save")$("budget").value=r.spend;
-  $("cbNote").textContent=(r.mode==="save"?saveText(r):basisText(r.ms)+" (ยังไม่มีรายรับ จึงคิดจากที่ใช้จริง บันทึกเงินเดือนเพื่อให้คิดตามหลักออม)")+"\nตรวจหรือแก้ตัวเลขได้ แล้วกด “เสร็จ” เพื่อบันทึก"};
+  $("cbNote").innerHTML=planHTML(r)}
+$("stlSeg").onclick=e=>{const b=e.target.closest("[data-st]");if(!b)return;selStyle=b.dataset.st;stlUI();applyPlan()};
+let incT;$("incSet").addEventListener("input",()=>{clearTimeout(incT);incT=setTimeout(applyPlan,400)});
 $("q").oninput=()=>renderList(items(cur));
 $("flt").onclick=e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;for(const c of $("flt").children)c.setAttribute("aria-pressed",c===b);renderList(items(cur))};
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.tab;
