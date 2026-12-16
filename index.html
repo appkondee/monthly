@@ -229,6 +229,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
     <div><label class="f" for="date">วันที่</label><input class="inp" id="date" type="date" required></div>
     <div><label class="f" for="time">เวลา</label><input class="inp" id="time" type="time"><small id="mealHint" style="display:block;font-size:13px;color:var(--mut);margin-top:4px"></small></div>
   </div>
+  <div id="shopWrap" class="hide"><label class="f" for="shop">ร้าน <small id="shopHint" style="color:var(--mut)"></small></label>
+  <input class="inp" id="shop" maxlength="60" list="shopList" placeholder="เช่น ส้มตำป้าแดง"><datalist id="shopList"></datalist></div>
   <label class="f" for="note">บันทึกเพิ่มเติม</label>
   <input class="inp" id="note" maxlength="120" placeholder="เช่น ซื้อกระดาษ A4 ทำใบงาน ม.1">
   <label class="chk hide" id="claimWrap"><input type="checkbox" id="claim"><span>เบิกคืนได้<small>เช่น ค่ารักษาพยาบาล ค่าเล่าเรียนบุตร ค่าเดินทางไปราชการ — จะแสดงในแท็บ “รอเบิกคืน”</small></span></label>
@@ -588,7 +590,7 @@ function autoBudget(){
   settings.cb=r.cb;settings.budget=r.spend;settings.cbMonth=ym;if(sync){sync.cbDirty=true;saveSync()}persist();
   toast("ปรับงบของเดือนนี้ตามสไตล์ “"+r.st.n+"” แล้ว")}
 
-function mealHint(){const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
+function mealHint(){const sw=$("shopWrap");if(sw)sw.classList.toggle("hide",!(type==="out"&&cat===FOOD));const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
 function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)return "";
   const tot={},cnt={},days={};for(const [m] of MEALS){tot[m]=0;cnt[m]=0;days[m]=new Set()}let none=0;
   for(const x of f){const m=mealOf(tmOf(x));if(!m){none+=Number(x.a);continue}tot[m]+=Number(x.a);cnt[m]++;days[m].add(x.d)}
@@ -749,7 +751,7 @@ function periodsHTML(){const per=salaryPeriods();
    <div class="pl">ของกิน ${fmt(p.f)} (${p.a?Math.round(p.f/p.a*100):0}%) · ไม่ใช่ของกิน ${fmt(p.n)} (${p.a?Math.round(p.n/p.a*100):0}%) · ${left>=0?"เหลือ "+fmt(left):'<b class="out">เกิน '+fmt(-left)+"</b>"}${p.now?" (ยังไม่จบรอบ)":""}</div></div>`}).join("")}`}
 
 /* ---------- render ---------- */
-function render(){
+function render(){SHOPIX=null;
   const a=items(cur),i=sum(a,"in"),o=sum(a,"out"),b=i-o;
   $("monLbl").textContent=monName(cur);
   $("bal").textContent=(b<0?"−":"")+fmt(Math.abs(b));
@@ -766,8 +768,19 @@ function render(){
   renderList(a);renderSum(a);
   $("status").textContent=sync?(syncErr||"ซิงก์กับ Google Sheets"+(sync.at?" · ล่าสุด "+new Date(sync.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"")):mode==="cloud"?"บันทึกในบัญชี Claude ของคุณ เปิดจากมือถือหรือคอมเครื่องไหนก็เห็นข้อมูลเดียวกัน":mode==="local"?"ข้อมูลเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · สำรองข้อมูลได้ที่ปุ่มตั้งค่า":"กำลังเปิดสมุดบัญชี…";
 }
+/* ---------- shop names & guesses ---------- */
+const normP=s=>String(s||"").replace(/^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|MRS?\.?|MS\.?|MISS)\s*/i,"").replace(/\s+/g,"").toLowerCase();
+function shopKnown(x){return((settings.shopId||{})[x.id])||(x.p&&(settings.alias||{})[normP(x.p)])||""}
+let SHOPIX=null;
+function shopIx(){if(SHOPIX)return SHOPIX;SHOPIX=[];for(const y of allItems())if(y.c===FOOD){const s=shopKnown(y);if(s)SHOPIX.push({s,m:mealOf(tmOf(y)),a:Number(y.a),n:y.n||"",id:y.id})}return SHOPIX}
+function shopGuess(x){
+  if(x.t!=="out"||x.c!==FOOD)return null;const k=shopKnown(x);if(k)return{n:k,sure:true};if(x.p)return null;
+  const m=mealOf(tmOf(x)),a=Number(x.a),sc={};
+  for(const y of shopIx()){if(y.id===x.id)continue;let v=0;if(m&&y.m===m)v+=2;if(x.n&&y.n===x.n)v+=4;if(v<2)continue;const r=y.a/a;if(r>.8&&r<1.25)v+=1;sc[y.s]=(sc[y.s]||0)+v}
+  const e=Object.entries(sc).sort((p,q)=>q[1]-p[1]);if(!e.length||e[0][1]<4)return null;
+  return{n:e[0][0],sure:false}}
 function rowHTML(x,showDate){
-  const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",x.n].filter(Boolean).join(" · ");
+  const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",...(()=>{const g=shopGuess(x);if(!g)return[x.n];const nn=/^โอนให้ /.test(x.n||"")&&g.sure?"":x.n;return[(g.sure?"🏪 ":"🏪 น่าจะเป็น ")+g.n+(g.sure?"":"?"),nn]})()].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':"";
   return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
@@ -822,7 +835,10 @@ function openTx(x){
   ed=x||null;type=x?x.t:"out";cat=x?x.c:"";
   $("txTitle").textContent=x?"แก้ไขรายการ":"บันทึกรายการ";
   $("amt").value=x?x.a:"";$("date").value=x?x.d:(cur===ymOf(today())?today():cur+"-01");$("time").value=x?tmOf(x):nowTime();
-  $("note").value=x?x.n||"":"";$("claim").checked=!!(x&&x.cl);
+  $("note").value=x?x.n||"":"";SHOPIX=null;
+  {const g=x?shopGuess(x):null;$("shop").value=x?shopKnown(x):"";$("shop").placeholder=g&&!g.sure?"น่าจะเป็น "+g.n:"เช่น ส้มตำป้าแดง";
+   $("shopHint").textContent=x&&x.p?"· โอนให้ "+x.p+" (ตั้งชื่อครั้งเดียว ครั้งหน้าแอพจำให้)":"";
+   $("shopList").innerHTML=[...new Set(shopIx().map(y=>y.s))].map(n=>`<option value="${esc(n)}">`).join("")}$("claim").checked=!!(x&&x.cl);
   $("delBtn").classList.toggle("hide",!x);$("delBtn").textContent="ลบ";
   drawType();open("txSheet");if(!x)setTimeout(()=>$("amt").focus(),250);
 }
@@ -856,6 +872,10 @@ function save(e){
   const keys=new Set();
   if(ed){removeItem(ymOf(ed.d),ed.id);keys.add(ymOf(ed.d))}
   keys.add(putItem(x));keys.forEach(k=>persist("m-"+k));
+  if(type==="out"&&cat===FOOD){const sh=$("shop").value.trim(),si=settings.shopId=settings.shopId||{},al=settings.alias=settings.alias||{};let ch=false;
+    if(sh){if(x.p){if(al[normP(x.p)]!==sh){al[normP(x.p)]=sh;ch=true}if(si[x.id]){delete si[x.id];ch=true}}else if(si[x.id]!==sh){si[x.id]=sh;ch=true}}
+    else if(si[x.id]){delete si[x.id];ch=true}
+    if(ch)persist("settings")}
   cur=ymOf(d);close();render();toast((ed?"แก้ไขแล้ว":"บันทึกแล้ว")+budgetWarn(x));
 }
 function del(){
