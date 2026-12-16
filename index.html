@@ -106,6 +106,7 @@ h2{font-size:19px;margin:18px 0 8px}
 .calday{margin-top:10px;background:var(--pale);border-radius:14px;padding:10px 12px}
 .calday .cdh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}.calday .cdh small{display:block;font-size:12px;color:var(--mut)}
 .calday .cdh button{min-height:0;padding:2px 8px;font-size:16px;color:var(--mut)}
+.gs{color:var(--mut);font-weight:400}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
 .cal .wd{text-align:center;font-size:12px;color:var(--mut);padding-bottom:2px}
 .cd{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:0;padding:0;font-size:14px;line-height:1.1;background:var(--pale);color:var(--ink)}
@@ -780,9 +781,10 @@ function shopGuess(x){
   const e=Object.entries(sc).sort((p,q)=>q[1]-p[1]);if(!e.length||e[0][1]<4)return null;
   return{n:e[0][0],sure:false}}
 function rowHTML(x,showDate){
-  const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",...(()=>{const g=shopGuess(x);if(!g)return[x.n];const nn=/^โอนให้ /.test(x.n||"")&&g.sure?"":x.n;return[(g.sure?"🏪 ":"🏪 น่าจะเป็น ")+g.n+(g.sure?"":"?"),nn]})()].filter(Boolean).join(" · ");
+  const g=shopGuess(x);
+  const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",(g&&g.sure&&/^โอนให้ /.test(x.n||"")?"":x.n)].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':"";
-  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
+  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${g?esc(g.n)+(g.sure?"":'<small class="gs"> ?</small>'):esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
   const q=$("q").value.trim().toLowerCase();
