@@ -787,11 +787,19 @@ function shopGuess(x){
   for(const y of shopIx()){if(y.id===x.id)continue;let v=0;if(m&&y.m===m)v+=2;if(x.n&&y.n===x.n)v+=4;if(v<2)continue;const r=y.a/a;if(r>.8&&r<1.25)v+=1;sc[y.s]=(sc[y.s]||0)+v}
   const e=Object.entries(sc).sort((p,q)=>q[1]-p[1]);if(!e.length||e[0][1]<4)return null;
   return{n:e[0][0],sure:false}}
+const SHOPEMO=[[/กาแฟ|คาเฟ่|coffee|caf[eé]|สตาร์บัค|starbucks|อเมซอน|amazon|ลาเต้|เอสเปรสโซ/i,"☕"],
+ [/ชานม|ไข่มุก|ชาไทย|ชาเขียว|bubble|tea|ชา\b/i,"🧋"],[/น้ำปั่น|สมูทตี้|โกโก้|นมสด|น้ำผลไม้|เครื่องดื่ม/i,"🥤"],
+ [/ก๋วยเตี๋ยว|บะหมี่|ราดหน้า|ผัดไทย|เส้น|เย็นตาโฟ|ขนมจีน|ราเมน|ramen/i,"🍜"],[/ส้มตำ|ตำ|ลาบ|น้ำตก|ยำ|อีสาน/i,"🥗"],
+ [/หมูกระทะ|ชาบู|สุกี้|ปิ้งย่าง|จิ้มจุ่ม|buffet|บุฟเฟ่/i,"🍲"],[/ไก่ทอด|ไก่ย่าง|kfc|ไก่/i,"🍗"],[/หมูปิ้ง|หมูย่าง|ลูกชิ้น|ไส้กรอก|บาร์บีคิว|ปิ้ง|ย่าง/i,"🍢"],
+ [/โจ๊ก|ข้าวต้ม/i,"🥣"],[/ข้าวมันไก่|ข้าวขาหมู|ข้าวหมูแดง|ตามสั่ง|ข้าวแกง|แกง|ข้าว/i,"🍛"],[/ซูชิ|sushi|ญี่ปุ่น/i,"🍣"],
+ [/พิซซ่า|pizza/i,"🍕"],[/เบอร์เกอร์|burger|แมค|mcdonald/i,"🍔"],[/ไอติม|ไอศกรีม|ice ?cream/i,"🍦"],[/เค้ก|cake|ขนมหวาน|บิงซู|เบเกอรี่|bakery|ขนมปัง|ปาท่องโก๋|โดนัท/i,"🥐"],
+ [/ขนม/i,"🍡"],[/ผลไม้|มะม่วง|แตงโม/i,"🍉"],[/เซเว่น|7-?11|7-?eleven|โลตัส|lotus|บิ๊กซี|big ?c|แม็คโคร|makro|มินิมาร์ท|ร้านค้า|ตลาด/i,"🏪"],[/ร้านอาหาร|ภัตตาคาร|ครัว/i,"🍽️"]];
+const shopEmo=n=>{if(!n)return "";const m=/^\p{Extended_Pictographic}/u.exec(n);if(m)return m[0];const r=SHOPEMO.find(([re])=>re.test(n));return r?r[1]:""};
 function rowHTML(x,showDate){
   const g=shopGuess(x);
   const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",(g&&g.sure&&/^โอนให้ /.test(x.n||"")?"":x.n)].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':"";
-  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${g?esc(g.n)+(g.sure?"":'<small class="gs"> ?</small>'):esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
+  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${g&&shopEmo(g.n)?`<span class="emo" style="font-size:21px" aria-hidden="true">${shopEmo(g.n)}</span>`:x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${g?esc(g.n)+(g.sure?"":'<small class="gs"> ?</small>'):esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
   const q=$("q").value.trim().toLowerCase();
