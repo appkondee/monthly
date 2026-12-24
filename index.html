@@ -375,10 +375,14 @@ const dotBg=c=>STY.icons==="emoji"?c+"2e":c;
 const svg=(k,sz=20)=>STY.icons==="emoji"&&EMO[k]?`<span class="emo" style="font-size:${Math.round(sz*1.05)}px" aria-hidden="true">${EMO[k]}</span>`:svgLine(k,sz);
 const svgLine=(k,sz=20)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||ICON.dots}</svg>`;
 const FOOD="ของกิน";
+const COFFEE="กาแฟ";
+const isFoodC=c=>c===FOOD||c===COFFEE;
+const COFFEE_RE=/กาแฟ|coffee|คาเฟ่|cafe|café/i;
 const CATS={
- out:[[FOOD,"#e4572e","food"],["เดินทาง/น้ำมัน","#f3a712","fuel"],["ผ่อนบ้าน/ค่าเช่า","#6c4ab6","house"],["ผ่อนรถ","#8d5a97","car"],["สหกรณ์ออมทรัพย์ครู","#2a9d8f","bank"],["ช.พ.ค./ช.พ.ส.","#457b9d","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#3a86ff","bolt"],["สื่อการสอน/ห้องเรียน","#d11f2f","book"],["ครอบครัว/บุตร","#ff7aa2","family"],["รักษาพยาบาล","#06a77d","med"],["ประกัน/เงินออม","#118ab2","umb"],["อบรม/พัฒนาตนเอง","#7b2cbf","cap"],["ทำบุญ/งานสังคม","#bc6c25","gift"],["ของใช้ในบ้าน","#6d6875","cart"],["อื่นๆ","#8a8f9c","dots"]],
+ out:[[FOOD,"#e4572e","food"],[COFFEE,"#8b5a2b","mug"],["เดินทาง/น้ำมัน","#f3a712","fuel"],["ผ่อนบ้าน/ค่าเช่า","#6c4ab6","house"],["ผ่อนรถ","#8d5a97","car"],["สหกรณ์ออมทรัพย์ครู","#2a9d8f","bank"],["ช.พ.ค./ช.พ.ส.","#457b9d","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#3a86ff","bolt"],["สื่อการสอน/ห้องเรียน","#d11f2f","book"],["ครอบครัว/บุตร","#ff7aa2","family"],["รักษาพยาบาล","#06a77d","med"],["ประกัน/เงินออม","#118ab2","umb"],["อบรม/พัฒนาตนเอง","#7b2cbf","cap"],["ทำบุญ/งานสังคม","#bc6c25","gift"],["ของใช้ในบ้าน","#6d6875","cart"],["อื่นๆ","#8a8f9c","dots"]],
  in:[["เงินเดือน","#1f3fbf","wallet"],["เงินวิทยฐานะ","#3a5bd9","medal"],["ค่าตอบแทนพิเศษ","#4361ee","star"],["สอนพิเศษ/รายได้เสริม","#2a9d8f","board"],["เงินเบิกคืน","#06a77d","refund"],["ปันผลสหกรณ์","#118ab2","grow"],["อื่นๆ","#8a8f9c","dots"]]};
-const NONFOOD=CATS.out.filter(c=>c[0]!==FOOD);
+const NONFOOD=CATS.out.filter(c=>!isFoodC(c[0]));
+const FOODCATS=CATS.out.filter(c=>isFoodC(c[0]));
 const OLD={"อาหาร/เครื่องดื่ม":FOOD};
 const meta=(t,c)=>CATS[t].find(x=>x[0]===c)||[c,"#8a8f9c","dots"];
 const color=(t,c)=>meta(t,c)[1];
@@ -549,7 +553,7 @@ const STYLES=[
   {id:"hist",n:"ตามที่ใช้จริง",d:"แบ่งตามรายจ่ายจริง · ออม 20",save:.2,want:.3,hist:true}];
 const styleOf=id=>STYLES.find(x=>x.id===id)||STYLES[1];
 const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน"];
-const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":12,"อบรม/พัฒนาตนเอง":6,"อื่นๆ":12}};
+const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":10,"อบรม/พัฒนาตนเอง":6,[COFFEE]:4,"อื่นๆ":10}};
 const up100=v=>Math.ceil(v/100)*100,dn100=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
 const histMonths=()=>{const b=ymOf(today());return[1,2,3].map(k=>shift(b,-k)).filter(m=>items(m).some(x=>x.t==="out"))};
 const incOf=m=>items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน").reduce((a,x)=>a+Number(x.a),0);
@@ -591,7 +595,7 @@ function autoBudget(){
   settings.cb=r.cb;settings.budget=r.spend;settings.cbMonth=ym;if(sync){sync.cbDirty=true;saveSync()}persist();
   toast("ปรับงบของเดือนนี้ตามสไตล์ “"+r.st.n+"” แล้ว")}
 
-function mealHint(){const sw=$("shopWrap");if(sw)sw.classList.toggle("hide",!(type==="out"&&cat===FOOD));const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
+function mealHint(){const sw=$("shopWrap");if(sw)sw.classList.toggle("hide",!(type==="out"&&isFoodC(cat)));const h=$("mealHint");if(!h)return;const m=type==="out"&&cat===FOOD?mealOf($("time").value):"";h.textContent=m?"บันทึกเป็นมื้อ"+m+"ตามเวลา":""}
 function mealHTML(a){const f=a.filter(x=>x.t==="out"&&x.c===FOOD);if(!f.length)return "";
   const tot={},cnt={},days={};for(const [m] of MEALS){tot[m]=0;cnt[m]=0;days[m]=new Set()}let none=0;
   for(const x of f){const m=mealOf(tmOf(x));if(!m){none+=Number(x.a);continue}tot[m]+=Number(x.a);cnt[m]++;days[m].add(x.d)}
@@ -674,7 +678,7 @@ async function drawInfo(){
 const isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const varOut0=x=>x.t==="out"&&!FIXEDCAT.includes(x.c);
 const foodMode=()=>settings.dm==="food";
-const varOut=x=>foodMode()?x.t==="out"&&x.c===FOOD:varOut0(x);
+const varOut=x=>foodMode()?x.t==="out"&&isFoodC(x.c):varOut0(x);
 const modeNote=()=>foodMode()?"นับเฉพาะค่ากิน":"ไม่นับค่าผ่อนบ้าน ผ่อนรถ สหกรณ์ ช.พ.ค. และประกัน";
 const dmSeg=()=>`<div class="seg dmseg"><button type="button" data-dm="all" aria-pressed="${!foodMode()}" style="flex:1">รายจ่ายทั้งหมด</button><button type="button" data-dm="food" aria-pressed="${foodMode()}" style="flex:1">${icon("out",FOOD,16)} ค่ากินอย่างเดียว</button></div>`;
 function setDm(v){if((settings.dm||"all")===v)return;settings.dm=v;persist("settings");render();toast(v==="food"?"คิดค่าเฉลี่ยรายวันจากค่ากินอย่างเดียว":"คิดค่าเฉลี่ยรายวันจากรายจ่ายทั้งหมด")}
@@ -697,7 +701,7 @@ const dayVar=d=>allItems().filter(x=>x.d===d&&varOut(x)).reduce((s,x)=>s+Number(
 /* ---------- spending calendar vs daily goal ---------- */
 function dayGoal(ym){
   const[y,m]=ym.split("-").map(Number),dim=new Date(y,m,0).getDate();
-  if(foodMode()){const fb=(settings.cb||{})[FOOD];if(fb>0)return{v:fb/dim,src:"งบค่ากินเดือนละ "+fmt(fb)};
+  if(foodMode()){const fb=((settings.cb||{})[FOOD]||0)+((settings.cb||{})[COFFEE]||0);if(fb>0)return{v:fb/dim,src:"งบค่ากินเดือนละ "+fmt(fb)};
     if(AVG>0)return{v:AVG,src:"ค่ากินเฉลี่ย 30 วันที่ผ่านมา"};return null}
   if(settings.dg>0)return{v:settings.dg,src:"เป้าที่ตั้งไว้"};
   if(settings.budget>0){const fx=items(ym).filter(x=>x.t==="out"&&FIXEDCAT.includes(x.c)).reduce((s,x)=>s+Number(x.a),0),v=(settings.budget-fx)/dim;
@@ -737,7 +741,7 @@ function salaryPeriods(){
   const out=all.filter(x=>x.t==="out"),t=today(),per=[];
   starts.forEach((p,i)=>{const end=starts[i+1]?starts[i+1].d:null;
     const ex=out.filter(x=>x.d>=p.d&&(!end||x.d<end));
-    const f=ex.filter(x=>x.c===FOOD).reduce((s,x)=>s+Number(x.a),0),n=ex.reduce((s,x)=>s+Number(x.a),0)-f;
+    const f=ex.filter(x=>isFoodC(x.c)).reduce((s,x)=>s+Number(x.a),0),n=ex.reduce((s,x)=>s+Number(x.a),0)-f;
     const last=end?new Date(new Date(end+"T00:00").getTime()-864e5):new Date(t+"T00:00");
     per.push({...p,end,last,f,n,now:!end})});
   return per.reverse().slice(0,6)}
@@ -752,7 +756,10 @@ function periodsHTML(){const per=salaryPeriods();
    <div class="pl">ของกิน ${fmt(p.f)} (${p.a?Math.round(p.f/p.a*100):0}%) · ไม่ใช่ของกิน ${fmt(p.n)} (${p.a?Math.round(p.n/p.a*100):0}%) · ${left>=0?"เหลือ "+fmt(left):'<b class="out">เกิน '+fmt(-left)+"</b>"}${p.now?" (ยังไม่จบรอบ)":""}</div></div>`}).join("")}`}
 
 /* ---------- render ---------- */
-function render(){SHOPIX=null;
+function migrateCoffee(){const ch=new Set();
+  for(const ym in months)for(const x of months[ym])if(x.t==="out"&&x.c===FOOD&&COFFEE_RE.test(shopKnown(x)||"")){x.c=COFFEE;ch.add(ym)}
+  if(ch.size)persist();return ch.size}
+function render(){SHOPIX=null;migrateCoffee();
   const a=items(cur),i=sum(a,"in"),o=sum(a,"out"),b=i-o;
   $("monLbl").textContent=monName(cur);
   $("bal").textContent=(b<0?"−":"")+fmt(Math.abs(b));
@@ -773,9 +780,9 @@ function render(){SHOPIX=null;
 const normP=s=>String(s||"").replace(/^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|MRS?\.?|MS\.?|MISS)\s*/i,"").replace(/\s+/g,"").toLowerCase();
 function shopKnown(x){return((settings.shopId||{})[x.id])||(x.p&&(settings.alias||{})[normP(x.p)])||""}
 let SHOPIX=null;
-function shopIx(){if(SHOPIX)return SHOPIX;SHOPIX=[];for(const y of allItems())if(y.c===FOOD){const s=shopKnown(y);if(s)SHOPIX.push({s,m:mealOf(tmOf(y)),a:Number(y.a),n:y.n||"",id:y.id})}return SHOPIX}
+function shopIx(){if(SHOPIX)return SHOPIX;SHOPIX=[];for(const y of allItems())if(isFoodC(y.c)){const s=shopKnown(y);if(s)SHOPIX.push({s,m:mealOf(tmOf(y)),a:Number(y.a),n:y.n||"",id:y.id})}return SHOPIX}
 function shopGuess(x){
-  if(x.t!=="out"||x.c!==FOOD)return null;const k=shopKnown(x);if(k)return{n:k,sure:true};if(x.p)return null;
+  if(x.t!=="out"||!isFoodC(x.c))return null;const k=shopKnown(x);if(k)return{n:k,sure:true};if(x.p)return null;
   const m=mealOf(tmOf(x)),a=Number(x.a),sc={};
   for(const y of shopIx()){if(y.id===x.id)continue;let v=0;if(m&&y.m===m)v+=2;if(x.n&&y.n===x.n)v+=4;if(v<2)continue;const r=y.a/a;if(r>.8&&r<1.25)v+=1;sc[y.s]=(sc[y.s]||0)+v}
   const e=Object.entries(sc).sort((p,q)=>q[1]-p[1]);if(!e.length||e[0][1]<4)return null;
@@ -805,7 +812,7 @@ function bars(a,t){
 }
 function split(a){
   const o=sum(a,"out");if(!o)return "";
-  const f=a.filter(x=>x.t==="out"&&x.c===FOOD).reduce((s,x)=>s+Number(x.a),0),n=o-f,p=f/o*100;
+  const f=a.filter(x=>x.t==="out"&&isFoodC(x.c)).reduce((s,x)=>s+Number(x.a),0),n=o-f,p=f/o*100;
   return `<h2>ของกิน กับ ไม่ใช่ของกิน</h2><div class="split"><i style="width:${p}%"></i></div>
   <div class="sl"><span><b class="fd">${icon("out",FOOD,18)} ของกิน</b>${fmt(f)} บาท · ${p.toFixed(0)}%</span><span style="text-align:right"><b>${svg("bag",18)} ไม่ใช่ของกิน</b>${fmt(n)} บาท · ${(100-p).toFixed(0)}%</span></div>`;
 }
@@ -846,14 +853,14 @@ function openTx(x){
 }
 let lastNon=NONFOOD[0][0];
 function drawCats(){
-  const isOut=type==="out",food=isOut&&cat===FOOD,list=isOut?NONFOOD:CATS.in;
+  const isOut=type==="out",food=isOut&&isFoodC(cat),list=isOut?(food?FOODCATS:NONFOOD):CATS.in;
   $("grp").classList.toggle("hide",!isOut);
   if(isOut){const[g1,g2]=$("grp").children;
     g1.innerHTML=`<span class="gi" style="background:${dotBg(color("out",FOOD))}">${svg("food",26)}</span>ของกิน`;
     g2.innerHTML=`<span class="gi" style="background:${dotBg("#5d6680")}">${svg("bag",26)}</span>ไม่ใช่ของกิน`;
     g1.setAttribute("aria-pressed",food);g2.setAttribute("aria-pressed",!food)}
-  $("subLbl").classList.toggle("hide",!isOut||food);mealHint();
-  $("cats").classList.toggle("hide",food);
+  $("subLbl").classList.toggle("hide",!isOut);$("subLbl").textContent=(food?"ของกิน":"ไม่ใช่ของกิน")+" — เลือกหมวดย่อย";mealHint();
+  $("cats").classList.remove("hide");
   $("cats").innerHTML=list.map(([c,col,ic])=>`<button type="button" aria-pressed="${c===cat}" data-c="${esc(c)}"><i style="color:${col}">${svg(ic,18)}</i>${esc(c)}</button>`).join("");
 }
 function drawType(){
@@ -874,7 +881,7 @@ function save(e){
   const keys=new Set();
   if(ed){removeItem(ymOf(ed.d),ed.id);keys.add(ymOf(ed.d))}
   keys.add(putItem(x));keys.forEach(k=>persist("m-"+k));
-  if(type==="out"&&cat===FOOD){const sh=$("shop").value.trim(),si=settings.shopId=settings.shopId||{},al=settings.alias=settings.alias||{};let ch=false;
+  if(type==="out"&&isFoodC(cat)){const sh=$("shop").value.trim(),si=settings.shopId=settings.shopId||{},al=settings.alias=settings.alias||{};let ch=false;
     if(sh){if(x.p){if(al[normP(x.p)]!==sh){al[normP(x.p)]=sh;ch=true}if(si[x.id]){delete si[x.id];ch=true}}else if(si[x.id]!==sh){si[x.id]=sh;ch=true}}
     else if(si[x.id]){delete si[x.id];ch=true}
     if(ch)persist("settings")}
@@ -973,8 +980,8 @@ $("slipBtn").onclick=openSlip;$("slipClose").onclick=close;$("slipSync").onclick
 $("slipRun").addEventListener("click",()=>{slipCheck={ids:new Set(slipItems().map(x=>x.id)),at:Date.now()}});
 $("slipScan").addEventListener("click",()=>{slipCheck={ids:new Set(slipItems().map(x=>x.id)),at:Date.now(),scan:true};slipRender("กำลังเช็คสลิปย้อนหลัง… เสร็จแล้วกลับมาที่แอพนี้")});
 $("scName").addEventListener("change",()=>{try{localStorage.setItem("teacher-scname",$("scName").value.trim()||"บันทึกสลิป")}catch(e){}slipRender()});
-$("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out")lastNon=cat;drawCats()}};
-$("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?FOOD:(cat!==FOOD?cat:lastNon);drawCats()};
+$("cats").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;if(type==="out"&&!isFoodC(cat))lastNon=cat;drawCats()}};
+$("grp").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.g==="food"?(isFoodC(cat)?cat:FOOD):(!isFoodC(cat)?cat:lastNon);drawCats()};
 $("meter").onclick=e=>{if(e.target.id==="budLink")openSet();if(e.target.closest("#todayBox"))setDm(foodMode()?"all":"food")};
 $("p-sum").addEventListener("click",e=>{if(e.target.id==="cbOpen")openSet();if(e.target.id==="infoBtn")openInfo();
   const dmb=e.target.closest("[data-dm]");if(dmb){setDm(dmb.dataset.dm);return}
