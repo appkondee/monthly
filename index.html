@@ -74,6 +74,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .day h3{font-size:13px;color:var(--mut);margin:0 0 2px;display:flex;justify-content:space-between;font-weight:500}
 .book{border-left:2px solid var(--red);padding-left:10px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--rule);min-height:58px}
+.row[style*="--rc"]{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,transparent),transparent 70%);box-shadow:inset 4px 0 0 var(--rc);padding-left:10px;border-radius:4px}
 .dot{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 15px Anuphan,sans-serif;color:#fff}
 .row .t{flex:1}.row .t b{display:block;font-weight:500;line-height:1.3}
 .row .t span{font-size:13px;color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -379,7 +380,7 @@ const COFFEE="กาแฟ";
 const isFoodC=c=>c===FOOD||c===COFFEE;
 const COFFEE_RE=/กาแฟ|coffee|คาเฟ่|cafe|café/i;
 const CATS={
- out:[[FOOD,"#e4572e","food"],[COFFEE,"#8b5a2b","mug"],["เดินทาง/น้ำมัน","#f3a712","fuel"],["ผ่อนบ้าน/ค่าเช่า","#6c4ab6","house"],["ผ่อนรถ","#8d5a97","car"],["สหกรณ์ออมทรัพย์ครู","#2a9d8f","bank"],["ช.พ.ค./ช.พ.ส.","#457b9d","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#3a86ff","bolt"],["สื่อการสอน/ห้องเรียน","#d11f2f","book"],["ครอบครัว/บุตร","#ff7aa2","family"],["รักษาพยาบาล","#06a77d","med"],["ประกัน/เงินออม","#118ab2","umb"],["อบรม/พัฒนาตนเอง","#7b2cbf","cap"],["ทำบุญ/งานสังคม","#bc6c25","gift"],["ของใช้ในบ้าน","#6d6875","cart"],["อื่นๆ","#8a8f9c","dots"]],
+ out:[[FOOD,"#e4572e","food"],[COFFEE,"#8d6e63","mug"],["เดินทาง/น้ำมัน","#e6b400","fuel"],["ผ่อนบ้าน/ค่าเช่า","#3949ab","house"],["ผ่อนรถ","#ad1457","car"],["สหกรณ์ออมทรัพย์ครู","#00897b","bank"],["ช.พ.ค./ช.พ.ส.","#546e7a","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#1e88e5","bolt"],["สื่อการสอน/ห้องเรียน","#7cb342","book"],["ครอบครัว/บุตร","#f06292","family"],["รักษาพยาบาล","#2e7d32","med"],["ประกัน/เงินออม","#00acc1","umb"],["อบรม/พัฒนาตนเอง","#8e24aa","cap"],["ทำบุญ/งานสังคม","#c62828","gift"],["ของใช้ในบ้าน","#9575cd","cart"],["อื่นๆ","#9e9e9e","dots"]],
  in:[["เงินเดือน","#1f3fbf","wallet"],["เงินวิทยฐานะ","#3a5bd9","medal"],["ค่าตอบแทนพิเศษ","#4361ee","star"],["สอนพิเศษ/รายได้เสริม","#2a9d8f","board"],["เงินเบิกคืน","#06a77d","refund"],["ปันผลสหกรณ์","#118ab2","grow"],["อื่นๆ","#8a8f9c","dots"]]};
 const NONFOOD=CATS.out.filter(c=>!isFoodC(c[0]));
 const FOODCATS=CATS.out.filter(c=>isFoodC(c[0]));
@@ -393,7 +394,7 @@ const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const ymOf=d=>d.slice(0,7);
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
-const MEALS=[["เช้า","00:00","10:59","#19a7ce","mug"],["กลางวัน","11:00","15:59","#e4572e","bowl"],["เย็น","16:00","23:59","#7b3fa0","plate"]];
+const MEALS=[["เช้า","00:00","10:59","#f59e3b","mug"],["กลางวัน","11:00","15:59","#e4572e","bowl"],["เย็น","16:00","23:59","#b23a17","plate"]];
 const mealOf=tm=>{if(!/^\d{2}:\d{2}/.test(tm||""))return "";const m=MEALS.find(([,f,t])=>tm>=f&&tm<=t);return m?m[0]:""};
 const tmOf=x=>{if(/^\d{2}:\d{2}$/.test(x.tm||""))return x.tm;if(x.ts>1e12){const d=new Date(x.ts);if(d.getFullYear()>2000)return pad(d.getHours())+":"+pad(d.getMinutes())}return ""};
 const shift=(ym,k)=>{let[y,m]=ym.split("-").map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+pad(m)};
@@ -799,7 +800,7 @@ function rowHTML(x,showDate){
   const g=shopGuess(x);
   const c=x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?MEALS.find(m=>m[0]===mealOf(tmOf(x)))[3]:color(x.t,x.c),sub=[showDate?new Date(x.d+"T00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"",tmOf(x)?(x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?"มื้อ"+mealOf(tmOf(x))+" · ":"")+tmOf(x)+" น.":"",(g&&g.sure&&/^โอนให้ /.test(x.n||"")?"":x.n)].filter(Boolean).join(" · ");
   const tag=x.c===PENDING?'<span class="tag">แตะเพื่อเลือกหมวด</span>':"";
-  return `<button class="row" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${g&&shopEmo(g.n)?`<span class="emo" style="font-size:21px" aria-hidden="true">${shopEmo(g.n)}</span>`:x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${g?esc(g.n)+(g.sure?"":'<small class="gs"> ?</small>'):esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
+  return `<button class="row" style="--rc:${x.t==="out"?color(x.t,x.c):"var(--blue)"}" data-id="${esc(x.id)}" data-ym="${esc(ymOf(x.d))}"><span class="dot" style="background:${dotBg(c)}">${g&&shopEmo(g.n)?`<span class="emo" style="font-size:21px" aria-hidden="true">${shopEmo(g.n)}</span>`:x.t==="out"&&x.c===FOOD&&mealOf(tmOf(x))?svg(MEALS.find(m=>m[0]===mealOf(tmOf(x)))[4]):icon(x.t,x.c)}</span><span class="t"><b>${g?esc(g.n)+(g.sure?"":'<small class="gs"> ?</small>'):esc(x.c)}${tag}</b>${sub?`<span>${esc(sub)}</span>`:""}</span><span class="amt ${x.t}">${x.t==="out"?"−":"+"}${fmt(x.a)}</span></button>`;
 }
 function renderList(a){
   const q=$("q").value.trim().toLowerCase();
