@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>บัญชีรายรับรายจ่ายครู</title>
 <meta name="theme-color" content="#1f3fbf">
 <script>try{const s=JSON.parse(localStorage.getItem("teacher-style")||"{}"),c={blue:"#1f3fbf",pink:"#d6336c",green:"#0f8a6b",purple:"#6741d9",orange:"#e8590c"};if(s.skin&&c[s.skin]){document.documentElement.dataset.skin=s.skin;document.querySelector('meta[name=theme-color]').content=c[s.skin]}}catch(e){}</script>
@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+html,body{touch-action:manipulation}input,select,textarea{font-size:max(16px,1em)}
 /* VOICE: calm, practical money tool for a Thai teacher, one hand on a phone
    IDEA: the teacher's own exercise book — blue ballpoint for money in, red marking pen for money out, a red margin line
    PICTURE: the working ledger itself: big balance on a blue cover band, then ruled entries
@@ -1043,6 +1044,10 @@ if(/[?&]add=food/.test(location.search)){history.replaceState(null,"",location.p
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.slip){pendingSlip=e.data.slip;openPendingSlip();if(pendingSlip)doSync();return}if(e.data&&e.data.add==="food"){cur=ymOf(today());render();openTx();type="out";cat=FOOD;drawType()}});
 window.addEventListener("pageshow",e=>{if(e.persisted){loadLocal();render()}});
 }
+</script>
+<script>
+/* block double-tap & pinch zoom (iOS) */
+(()=>{for(const ev of["gesturestart","gesturechange","gestureend"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})})();
 </script>
 </body>
 </html>

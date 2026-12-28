@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>บันทึกเงินเดือน</title>
 <meta name="theme-color" content="#1f3fbf">
 <script>try{const s=JSON.parse(localStorage.getItem("teacher-style")||"{}"),c={blue:"#1f3fbf",pink:"#d6336c",green:"#0f8a6b",purple:"#6741d9",orange:"#e8590c"};if(s.skin&&c[s.skin]){document.documentElement.dataset.skin=s.skin;document.querySelector('meta[name=theme-color]').content=c[s.skin]}}catch(e){}</script>
@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+html,body{touch-action:manipulation}input,select,textarea{font-size:max(16px,1em)}
 /* VOICE: same exercise-book ledger as the main app, one page for payday
    IDEA: a pay register with two columns per month — round 1 and round 2 — like a teacher's two-period roll book
    PICTURE: countdown to the next payday on the blue cover, then month cards with two pay slots each
@@ -342,6 +343,10 @@ window.addEventListener("pageshow",e=>{if(e.persisted){load();render()}});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 load();render();
 }
+</script>
+<script>
+/* block double-tap & pinch zoom (iOS) */
+(()=>{for(const ev of["gesturestart","gesturechange","gestureend"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})})();
 </script>
 </body>
 </html>
