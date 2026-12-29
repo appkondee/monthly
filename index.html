@@ -346,6 +346,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 <script>
 {
 const ICON={
+card:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
 grp:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M7 20v-1.5a5 5 0 0 1 10 0V20M1.5 19v-.8A3.5 3.5 0 0 1 6.5 15M22.5 19v-.8a3.5 3.5 0 0 0-5-3.2"/>',
 school:'<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5M12 5V2l3 1.2L12 4.4"/><circle cx="12" cy="11" r="1.6"/>',
 food:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M19 3c-2.5 1-4 3.5-4 7h4V3zm0 7v11"/>',
@@ -374,7 +376,7 @@ mug:'<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM16 11h1.5a2.5 2.5 0 0 1
 bowl:'<path d="M3 12h18a9 9 0 0 1-18 0zM9 21h6M13 3l-3 7M20 4l-7 6"/>',
 plate:'<circle cx="12" cy="12" r="4.5"/><path d="M3 3v5a2 2 0 0 0 2 2M5 3v18M7 3v5a2 2 0 0 1-2 2M20 3c-1.5 1.5-2 3.5-2 6h2v12"/>'};
 let STY={skin:"blue",icons:"line"};try{Object.assign(STY,JSON.parse(localStorage.getItem("teacher-style")||"{}"))}catch(e){}
-const EMO={grp:"👥",school:"🏫",food:"🍽️",bag:"🛍️",fuel:"⛽",house:"🏠",car:"🚗",bank:"🏦",shield:"🛡️",bolt:"💡",book:"📚",family:"👨‍👩‍👧",med:"💊",umb:"🐷",cap:"🎓",gift:"🙏",cart:"🧺",dots:"📦",wallet:"💰",medal:"🏅",star:"⭐",board:"🧑‍🏫",refund:"🧾",grow:"📈",mug:"🍳",bowl:"🍜",plate:"🍛"};
+const EMO={card:"💳",phone:"📱",grp:"👥",school:"🏫",food:"🍽️",bag:"🛍️",fuel:"⛽",house:"🏠",car:"🚗",bank:"🏦",shield:"🛡️",bolt:"💡",book:"📚",family:"👨‍👩‍👧",med:"💊",umb:"🐷",cap:"🎓",gift:"🙏",cart:"🧺",dots:"📦",wallet:"💰",medal:"🏅",star:"⭐",board:"🧑‍🏫",refund:"🧾",grow:"📈",mug:"🍳",bowl:"🍜",plate:"🍛"};
 const dotBg=c=>STY.icons==="emoji"?c+"2e":c;
 const svg=(k,sz=20)=>STY.icons==="emoji"&&EMO[k]?`<span class="emo" style="font-size:${Math.round(sz*1.05)}px" aria-hidden="true">${EMO[k]}</span>`:svgLine(k,sz);
 const svgLine=(k,sz=20)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||ICON.dots}</svg>`;
@@ -383,7 +385,7 @@ const COFFEE="กาแฟ";
 const isFoodC=c=>c===FOOD||c===COFFEE;
 const COFFEE_RE=/กาแฟ|coffee|คาเฟ่|cafe|café/i;
 const CATS={
- out:[[FOOD,"#e4572e","food"],[COFFEE,"#8d6e63","mug"],["เดินทาง/น้ำมัน","#e6b400","fuel"],["ผ่อนบ้าน/ค่าเช่า","#3949ab","house"],["ผ่อนรถ","#ad1457","car"],["สหกรณ์ออมทรัพย์ครู","#00897b","bank"],["ช.พ.ค./ช.พ.ส.","#546e7a","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#1e88e5","bolt"],["สื่อการสอน/ห้องเรียน","#7cb342","book"],["ครอบครัว/บุตร","#f06292","family"],["รักษาพยาบาล","#2e7d32","med"],["ประกัน/เงินออม","#00acc1","umb"],["อบรม/พัฒนาตนเอง","#8e24aa","cap"],["ทำบุญ/งานสังคม","#c62828","gift"],["ของใช้ในบ้าน","#9575cd","cart"],["เงินกลุ่ม","#9e9d24","grp"],["เงินโรงเรียน","#37474f","school"],["อื่นๆ","#9e9e9e","dots"]],
+ out:[[FOOD,"#e4572e","food"],[COFFEE,"#8d6e63","mug"],["เดินทาง/น้ำมัน","#e6b400","fuel"],["ผ่อนบ้าน/ค่าเช่า","#3949ab","house"],["ผ่อนรถ","#ad1457","car"],["สหกรณ์ออมทรัพย์ครู","#00897b","bank"],["ช.พ.ค./ช.พ.ส.","#546e7a","shield"],["น้ำ ไฟ เน็ต โทรศัพท์","#1e88e5","bolt"],["สื่อการสอน/ห้องเรียน","#7cb342","book"],["ครอบครัว/บุตร","#f06292","family"],["รักษาพยาบาล","#2e7d32","med"],["ประกัน/เงินออม","#00acc1","umb"],["อบรม/พัฒนาตนเอง","#8e24aa","cap"],["ทำบุญ/งานสังคม","#c62828","gift"],["ของใช้ในบ้าน","#9575cd","cart"],["ค่าโทรศัพท์","#4fc3f7","phone"],["Shopee","#ff6d00","bag"],["บัตรเครดิต","#1b1b1b","card"],["เงินกลุ่ม","#9e9d24","grp"],["เงินโรงเรียน","#37474f","school"],["อื่นๆ","#9e9e9e","dots"]],
  in:[["เงินเดือน","#1f3fbf","wallet"],["เงินกลุ่ม","#9e9d24","grp"],["เงินโรงเรียน","#37474f","school"],["เงินวิทยฐานะ","#3a5bd9","medal"],["ค่าตอบแทนพิเศษ","#4361ee","star"],["สอนพิเศษ/รายได้เสริม","#2a9d8f","board"],["เงินเบิกคืน","#06a77d","refund"],["ปันผลสหกรณ์","#118ab2","grow"],["อื่นๆ","#8a8f9c","dots"]]};
 const NONFOOD=CATS.out.filter(c=>!isFoodC(c[0]));
 const FOODCATS=CATS.out.filter(c=>isFoodC(c[0]));
@@ -549,7 +551,7 @@ function budgetHTML(ym){const st=budgetStatus(ym);
 
 /* ---------- automatic category budgets ---------- */
 const LOANCAT=["เงินกลุ่ม","เงินโรงเรียน"];
-const FIXEDCAT=["เงินกลุ่ม","เงินโรงเรียน","ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
+const FIXEDCAT=["บัตรเครดิต","เงินกลุ่ม","เงินโรงเรียน","ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
 const STYLES=[
   {id:"easy",n:"สบายๆ",d:"จำเป็น 60 · ตามใจ 30 · ออม 10",save:.1,want:.3},
   {id:"bal",n:"สมดุล",d:"จำเป็น 50 · ตามใจ 30 · ออม 20",save:.2,want:.3},
@@ -557,8 +559,8 @@ const STYLES=[
   {id:"max",n:"ประหยัดสุด",d:"จำเป็น 50 · ตามใจ 10 · ออม 40",save:.4,want:.1},
   {id:"hist",n:"ตามที่ใช้จริง",d:"แบ่งตามรายจ่ายจริง · ออม 20",save:.2,want:.3,hist:true}];
 const styleOf=id=>STYLES.find(x=>x.id===id)||STYLES[1];
-const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน"];
-const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":5,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":10,"อบรม/พัฒนาตนเอง":6,[COFFEE]:4,"อื่นๆ":10}};
+const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน","ค่าโทรศัพท์"];
+const TPL={need:{[FOOD]:20,"เดินทาง/น้ำมัน":8,"น้ำ ไฟ เน็ต โทรศัพท์":3,"ค่าโทรศัพท์":2,"ของใช้ในบ้าน":5,"ครอบครัว/บุตร":6,"รักษาพยาบาล":3,"สื่อการสอน/ห้องเรียน":3},want:{"ทำบุญ/งานสังคม":10,"อบรม/พัฒนาตนเอง":6,[COFFEE]:4,"Shopee":4,"อื่นๆ":6}};
 const up100=v=>Math.ceil(v/100)*100,dn100=v=>v>0?Math.max(100,Math.floor(v/100)*100):0;
 const histMonths=()=>{const b=ymOf(today());return[1,2,3].map(k=>shift(b,-k)).filter(m=>items(m).some(x=>x.t==="out"))};
 const incOf=m=>items(m).filter(x=>x.t==="in"&&x.c!=="เงินเบิกคืน"&&!LOANCAT.includes(x.c)).reduce((a,x)=>a+Number(x.a),0);
@@ -684,7 +686,7 @@ const isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const varOut0=x=>x.t==="out"&&!FIXEDCAT.includes(x.c);
 const foodMode=()=>settings.dm==="food";
 const varOut=x=>foodMode()?x.t==="out"&&isFoodC(x.c):varOut0(x);
-const modeNote=()=>foodMode()?"นับเฉพาะค่ากิน":"ไม่นับค่าผ่อนบ้าน ผ่อนรถ เงินกลุ่ม เงินโรงเรียน สหกรณ์ ช.พ.ค. และประกัน";
+const modeNote=()=>foodMode()?"นับเฉพาะค่ากิน":"ไม่นับค่าผ่อนบ้าน ผ่อนรถ บัตรเครดิต เงินกลุ่ม เงินโรงเรียน สหกรณ์ ช.พ.ค. และประกัน";
 const dmSeg=()=>`<div class="seg dmseg"><button type="button" data-dm="all" aria-pressed="${!foodMode()}" style="flex:1">รายจ่ายทั้งหมด</button><button type="button" data-dm="food" aria-pressed="${foodMode()}" style="flex:1">${icon("out",FOOD,16)} ค่ากินอย่างเดียว</button></div>`;
 function setDm(v){if((settings.dm||"all")===v)return;settings.dm=v;persist("settings");render();toast(v==="food"?"คิดค่าเฉลี่ยรายวันจากค่ากินอย่างเดียว":"คิดค่าเฉลี่ยรายวันจากรายจ่ายทั้งหมด")}
 let AVG=0;
