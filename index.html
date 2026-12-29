@@ -590,6 +590,7 @@ const STYLES=[
   {id:"bal",n:"สมดุล",d:"จำเป็น 50 · ตามใจ 30 · ออม 20",save:.2,want:.3},
   {id:"saver",n:"ออมจริงจัง",d:"จำเป็น 50 · ตามใจ 20 · ออม 30",save:.3,want:.2},
   {id:"max",n:"ประหยัดสุด",d:"จำเป็น 50 · ตามใจ 10 · ออม 40",save:.4,want:.1},
+  {id:"jar5",n:"5 กระปุก",d:"จำเป็น 55 · ให้ 5 · พัฒนาตน 10 · ออม 15 · ตามใจ 15",save:.15,want:.15,alloc:[["ทำบุญ/งานสังคม",.05,"ให้/ทำบุญ","#c62828"],["อบรม/พัฒนาตนเอง",.10,"พัฒนาตนเอง","#8e24aa"]]},
   {id:"hist",n:"ตามที่ใช้จริง",d:"แบ่งตามรายจ่ายจริง · ออม 20",save:.2,want:.3,hist:true}];
 const styleOf=id=>STYLES.find(x=>x.id===id)||STYLES[1];
 const NEEDCAT=[FOOD,"เดินทาง/น้ำมัน","น้ำ ไฟ เน็ต โทรศัพท์","สื่อการสอน/ห้องเรียน","ครอบครัว/บุตร","รักษาพยาบาล","ของใช้ในบ้าน","ค่าโทรศัพท์"];
@@ -606,27 +607,30 @@ function planBudget(inc,sid){
   const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length;
   const fx=c=>tpl?catSpent(ymOf(today()))[c]||0:Math.max(...ms.map(m=>catSpent(m)[c]||0));
   let fixed=0;for(const c of FIXEDCAT){const v=fx(c);if(v){cb[c]=up100(v);fixed+=cb[c]}}
-  const room=Math.max(0,spend-fixed);let need=0,want=0,kN=1,kW=1;
-  if(tpl){const wT=Math.min(inc*st.want,room*st.want/(1-st.save)),nT=room-wT;
-    for(const[c,w]of Object.entries(TPL.need)){cb[c]=dn100(nT*w/50);need+=cb[c]}
-    for(const[c,w]of Object.entries(TPL.want)){cb[c]=dn100(wT*w/30);want+=cb[c]}}
+  const room=Math.max(0,spend-fixed);let need=0,want=0,kN=1,kW=1;const alv=[];
+  if(tpl){const f=Math.min(1,room/(inc*(1-st.save))),al=st.alloc||[],wT=inc*st.want*f;
+    for(const[c,r,lb,col]of al){const v=Math.round(inc*r*f/100)*100;cb[c]=v;alv.push([v,col,lb])}
+    const nT=room-wT-alv.reduce((a,x)=>a+x[0],0),ww=Object.entries(TPL.want).filter(([c])=>!al.some(a=>a[0]===c)),W=ww.reduce((a,x)=>a+x[1],0);
+    const rn=v=>v>0?Math.max(100,Math.round(v/100)*100):0;
+    for(const[c,w]of Object.entries(TPL.need)){cb[c]=rn(nT*w/50);need+=cb[c]}
+    for(const[c,w]of ww){cb[c]=rn(wT*w/W);want+=cb[c]}}
   else{const wl=EXPCATS.map(e=>e[0]).filter(c=>!FIXEDCAT.includes(c)&&!NEEDCAT.includes(c));
     const tN=NEEDCAT.reduce((s,c)=>s+avg(c),0);kN=tN>room?room/tN:1;
     for(const c of NEEDCAT){const v=avg(c);if(v){cb[c]=kN<1?dn100(v*kN):up100(v);need+=cb[c]}}
     const wCap=Math.max(0,Math.min(room-need,inc*st.want)),tW=wl.reduce((s,c)=>s+avg(c),0);kW=tW>wCap?wCap/tW:1;
     for(const c of wl){const v=avg(c);if(v){cb[c]=kW<1?dn100(v*kW):up100(v);want+=cb[c]}}}
   for(const c in cb)if(!cb[c])delete cb[c];
-  return{cb,st,tpl,histMiss:st.hist&&tpl,inc,spend,fixed,need,want,kN,kW}}
+  return{cb,st,tpl,histMiss:st.hist&&tpl,inc,spend,fixed,need,want,kN,kW,alv}}
 const pcI=(v,i)=>Math.round(v/i*100)+"%";
-function planHTML(r){const i=r.inc,save=i-r.fixed-r.need-r.want,w=[];
+function planHTML(r){const alt=(r.alv||[]).reduce((a,x)=>a+x[0],0),i=r.inc,save=i-r.fixed-r.need-r.want-alt,w=[];
   if(r.histMiss)w.push("ยังไม่มีรายจ่ายย้อนหลัง จึงแบ่งตามสัดส่วนมาตรฐานแทน");
   if(r.fixed>i*.4)w.push("ค่าผ่อนและภาระประจำรวม "+pcI(r.fixed,i)+" ของรายรับ เกิน 40% ควรเลี่ยงการก่อหนี้เพิ่ม");
   if(r.fixed>r.spend)w.push("ค่าผ่อนเกินงบใช้จ่ายของสไตล์นี้ ลองเลือกสไตล์ที่ออมน้อยลง");
   if(r.kN<1)w.push("รายจ่ายจำเป็นที่ผ่านมาเกินงบ จึงลดเหลือ "+Math.round(r.kN*100)+"% ของที่เคยใช้");
   if(r.kW<1)w.push("หมวดตามใจถูกลดเหลือ "+Math.round(r.kW*100)+"% ของที่เคยใช้");
-  const seg=[[r.fixed,"#6c4ab6","ค่าผ่อน/ประจำ"],[r.need,"#e4572e","จำเป็น"],[r.want,"#f3a712","ตามใจ"],[Math.max(0,save),"#1d9a5b","ออม"]];
+  const seg=[[r.fixed,"#6c4ab6","ค่าผ่อน/ประจำ"],[r.need,"#e4572e","จำเป็น"],...(r.alv||[]),[r.want,"#f3a712","ตามใจ"],[Math.max(0,save),"#1d9a5b","ออม"]];
   return `<div class="pbar">${seg.map(([v,c])=>v>0?`<i style="width:${v/i*100}%;background:${c}"></i>`:"").join("")}</div>
-  <div class="plg">${seg.map(([v,c,n])=>`<span><i style="background:${c}"></i>${n} <b>${fmt(v)}</b> (${pcI(v,i)})</span>`).join("")}</div>
+  <div class="plg">${seg.filter(([v])=>v>0).map(([v,c,n])=>`<span><i style="background:${c}"></i>${n} <b>${fmt(v)}</b> (${pcI(v,i)})</span>`).join("")}</div>
   <div style="margin-top:4px">${r.tpl?"สัดส่วนมาตรฐาน":"คิดจากรายจ่ายจริง 3 เดือน"}${r.fixed?" · ค่าผ่อนใช้ยอดที่จดไว้":" · ยังไม่มีค่าผ่อน ถ้ามี ให้จดก่อนแล้วเลือกสไตล์อีกครั้ง"} · แก้ตัวเลขด้านล่างได้ แล้วกด “เสร็จ”</div>
   ${w.map(x=>`<div>⚠️ ${x}</div>`).join("")}`}
 function autoBudget(){
