@@ -1,11 +1,11 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v44";
+const CACHE = "teacher-ledger-v45";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("teacher-ledger-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   const req = e.request;
@@ -13,8 +13,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   // หน้าแอพ: ลองโหลดเวอร์ชันใหม่ก่อน ถ้าไม่มีเน็ตใช้ของที่แคชไว้
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req, {cache: "no-store"}).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put("./index.html", "./salary.html", c)); return r; })
-      .catch(() => caches.match("./index.html")));
+    e.respondWith(fetch(req, {cache: "no-store"}).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(url.pathname.endsWith("salary.html") ? "./salary.html" : "./index.html", c)); return r; })
+      .catch(() => caches.match(url.pathname.endsWith("salary.html") ? "./salary.html" : "./index.html")));
     return;
   }
   // ไฟล์อื่นและฟอนต์: ใช้ของในแคชก่อน
@@ -96,6 +96,8 @@ async function slipNote() {
       const s = await r.json();
       const res = await fetch(s.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ op: "latest", k: s.k }) });
       const j = await res.json();
+      // แจ้งเตือนตามเวลาจากสคริปต์: บอกแค่ว่าเป็นเรื่องอะไร แล้วแอพสรุปเอง
+      if (j.ok && j.note) { await (j.note.kind === "daily" ? dailyNote() : mealNote(j.note.kind)); return; }
       if (j.ok && j.item) {
         const it = j.item;
         title = "บันทึกสลิป " + Number(it.a).toLocaleString("th-TH") + " บาท";
@@ -122,8 +124,10 @@ self.addEventListener("push", e => {
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch (_) {}
   if (p.meal === "daily") { e.waitUntil(dailyNote()); return; }
-  const meal = MEALS[p.meal] || MEALS.lunch;
-  e.waitUntil((async () => {
+  e.waitUntil(mealNote(p.meal));
+});
+async function mealNote(kind) {
+  const meal = MEALS[kind] || MEALS.lunch;
     let logged = [];
     try {
       const c = await caches.open("teacher-state");
@@ -139,11 +143,10 @@ self.addEventListener("push", e => {
       ? meal.name + "วันนี้ " + sum.toLocaleString("th-TH") + " บาท แตะเพื่อเพิ่มรายการ"
       : "แตะเพื่อบันทึกค่าอาหาร" + meal.name + "ของวันนี้";
     await self.registration.showNotification(title, {
-      body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "food-" + (p.meal || "meal"),
+      body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "food-" + (kind || "meal"),
       data: { url: "./?add=food" }
     });
-  })());
-});
+}
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;

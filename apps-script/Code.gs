@@ -20,6 +20,35 @@ const HEAD = ['รหัส', 'ประเภท', 'จำนวนเงิน
 const NUM = { a: 1, cl: 1, ts: 1, upd: 1 };
 const TZ = 'Asia/Bangkok';
 
+/* ---------- ผู้ใช้หลายคน (ครอบครัว) ----------
+ * เจ้าของใช้รหัส KEY เดิม สมาชิกแต่ละคนมีรหัส ชีต รายชื่อร้าน งบ และการแจ้งเตือนของตัวเอง ไม่เห็นข้อมูลกัน
+ * ใส่ชื่อจริงเฉพาะในสคริปต์ของตัวเอง อย่าใส่ในไฟล์บน GitHub
+ */
+const SELF_NAMES = []; // ชื่อบัญชีของเจ้าของ เขียนติดกันไม่มีคำนำหน้า เช่น ['สมชายใจดี'] โอนให้ชื่อนี้ไม่ต้องแจ้งเตือน
+const MEMBERS = [];    // สมาชิกเริ่มต้น เช่น [{ name: 'แม่', self: 'สมศรี ใจดี' }] หรือเพิ่มจากหน้าตั้งค่าในแอพก็ได้
+const OWNER = { pre: '', sheet: SHEET, rules: RULES, self: SELF_NAMES, name: '', owner: true };
+let U = OWNER;
+function props_() { return PropertiesService.getScriptProperties(); }
+function getP_(n) { return props_().getProperty(U.pre + n); }
+function setP_(n, v) { props_().setProperty(U.pre + n, v); }
+function members_() {
+  let a = [];
+  try { a = JSON.parse(props_().getProperty('FAMILY') || '[]'); } catch (e) {}
+  const n = a.length;
+  MEMBERS.forEach(m => { if (!a.some(x => x.name === m.name)) a.push(newMember_(m.name, m.self, a)); });
+  if (a.length !== n) props_().setProperty('FAMILY', JSON.stringify(a));
+  return a;
+}
+function newMember_(name, self, a) {
+  let i = 1;
+  while (a.some(x => x.id === 'm' + i)) i++;
+  return { id: 'm' + i, name: name, self: self || '', k: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '') };
+}
+function asMember_(m) {
+  return { pre: m.id + '_', sheet: SHEET + ' ' + m.name, rules: RULES + ' ' + m.name, self: m.self ? [normP_(m.self)] : [], name: m.name, owner: false };
+}
+function me_() { return { owner: U.owner, name: U.name }; }
+
 function doGet(e) { return handle_(Object.assign({}, e.parameter)); }
 function doPost(e) {
   let body = {};
@@ -33,27 +62,46 @@ function handle_(q) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const props = PropertiesService.getScriptProperties();
+    const props = props_();
+    U = OWNER;
     let key = props.getProperty('KEY');
     const k = String(q.k || '');
     if (!key) {
       if (q.op === 'hello' && k.length >= 16) { props.setProperty('KEY', k); key = k; }
       else return json_({ ok: false, err: 'not_setup' });
     }
-    if (k !== key) return q.text != null ? text_('รหัสไม่ถูกต้อง ตรวจลิงก์ในคำสั่งลัดอีกครั้ง') : json_({ ok: false, err: 'bad_key' });
+    if (k !== key) {
+      const m = k.length >= 32 ? members_().find(x => x.k === k) : null;
+      if (m) U = asMember_(m);
+    }
+    if (k !== key && U.owner) return q.text != null ? text_('รหัสไม่ถูกต้อง ตรวจลิงก์ในคำสั่งลัดอีกครั้ง') : json_({ ok: false, err: 'bad_key' });
     ensure_();
-    if (q.op === 'hello') return json_({ ok: true });
+    if (q.op === 'hello') return json_({ ok: true, me: me_() });
+    if (q.op === 'family' || q.op === 'family_add') {
+      if (!U.owner) return json_({ ok: false, err: 'owner_only' });
+      const a = members_(), name = String(q.name || '').replace(/[\[\]*?:\/\\']/g, '').trim().slice(0, 30);
+      if (q.op === 'family_add') {
+        if (!name) return json_({ ok: false, err: 'no_name' });
+        if (a.some(x => x.name === name)) return json_({ ok: false, err: 'dup_name' });
+        a.push(newMember_(name, String(q.self || '').trim().slice(0, 60), a));
+        props.setProperty('FAMILY', JSON.stringify(a));
+      }
+      return json_({ ok: true, members: a.map(x => ({ name: x.name, k: x.k, push: !!props.getProperty(x.id + '_PUSH') })) });
+    }
     if (q.op === 'pushsub') { addSub_(q.sub); return json_({ ok: true }); }
     if (q.op === 'latest') {
       const last = readAll_().filter(x => x.src === 'slip').sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] || null;
-      return json_({ ok: true, item: last });
+      let note = null;
+      try { note = JSON.parse(getP_('NOTE') || 'null'); } catch (e) {}
+      if (note && Date.now() - note.ts > 3 * 3600e3) note = null;
+      return json_({ ok: true, item: last, note: note });
     }
     if (q.op === 'sync') {
       applyOps_(q.ops || []);
-      if (q.budget != null && q.budget !== '') props.setProperty('BUDGET', String(Number(q.budget) || 0));
-      if (q.cb && typeof q.cb === 'object') props.setProperty('CB', JSON.stringify(q.cb));
-      if (q.shops && typeof q.shops === 'object') props.setProperty('SHOPS', JSON.stringify(q.shops));
-      return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0), cb: JSON.parse(props.getProperty('CB') || 'null') });
+      if (q.budget != null && q.budget !== '') setP_('BUDGET', String(Number(q.budget) || 0));
+      if (q.cb && typeof q.cb === 'object') setP_('CB', JSON.stringify(q.cb));
+      if (q.shops && typeof q.shops === 'object') setP_('SHOPS', JSON.stringify(q.shops));
+      return json_({ ok: true, me: me_(), items: readAll_(), budget: Number(getP_('BUDGET') || 0), cb: JSON.parse(getP_('CB') || 'null') });
     }
     if (q.text != null) return text_(q.mode === 'scan' ? scan_(String(q.text)) : slip_(String(q.text)));
     return json_({ ok: false, err: 'bad_op' });
@@ -68,18 +116,18 @@ function text_(s) { return ContentService.createTextOutput(s).setMimeType(Conten
 /* ---------- ชีต ---------- */
 function ensure_() {
   const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(SHEET);
+  let sh = ss.getSheetByName(U.sheet);
   if (!sh) {
-    sh = ss.insertSheet(SHEET, 0);
+    sh = U.owner ? ss.insertSheet(U.sheet, 0) : ss.insertSheet(U.sheet);
     sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#eaf0ff');
     sh.setFrozenRows(1);
     sh.getRange('A:Z').setNumberFormat('@'); // เก็บเป็นข้อความ กัน Sheets แปลงวันที่/เวลาเอง
     const s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
     if (s1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
   }
-  let r = ss.getSheetByName(RULES);
+  let r = ss.getSheetByName(U.rules);
   if (!r) {
-    r = ss.insertSheet(RULES);
+    r = ss.insertSheet(U.rules);
     r.getRange(1, 1, 1, 2).setValues([['ผู้รับเงิน (ตามสลิป)', 'หมวดหมู่']]).setFontWeight('bold').setBackground('#eaf0ff');
     r.setFrozenRows(1);
     r.getRange('A:B').setNumberFormat('@');
@@ -88,7 +136,7 @@ function ensure_() {
 }
 
 function readAll_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const sh = SpreadsheetApp.getActive().getSheetByName(U.sheet);
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, COLS.length).getDisplayValues()
@@ -101,7 +149,7 @@ function readAll_() {
 }
 
 function applyOps_(ops) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const sh = SpreadsheetApp.getActive().getSheetByName(U.sheet);
   const n = sh.getLastRow() - 1;
   const ids = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])) : [];
   const rowOf = {};
@@ -122,14 +170,14 @@ function applyOps_(ops) {
 }
 
 function rules_() {
-  const r = SpreadsheetApp.getActive().getSheetByName(RULES);
+  const r = SpreadsheetApp.getActive().getSheetByName(U.rules);
   const n = r.getLastRow() - 1;
   const m = {};
   if (n > 0) r.getRange(2, 1, n, 2).getDisplayValues().forEach(x => { if (x[0]) m[norm_(x[0])] = x[1]; });
   return m;
 }
 function setRule_(name, cat) {
-  const r = SpreadsheetApp.getActive().getSheetByName(RULES);
+  const r = SpreadsheetApp.getActive().getSheetByName(U.rules);
   const n = r.getLastRow() - 1;
   const key = norm_(name);
   if (n > 0) {
@@ -138,14 +186,13 @@ function setRule_(name, cat) {
   }
   r.appendRow([name, cat]);
 }
-// ชื่อบัญชีตัวเอง: โอนให้ชื่อนี้ไม่ต้องแจ้งเตือน
-const SELF_NAMES = ['ตุลธรวงค์ใจ'];
+// โอนเข้าบัญชีตัวเอง ไม่ต้องแจ้งเตือน (รองรับชื่อที่ธนาคารย่อหรือปิดบางตัว)
 function normP_(s) { return String(s || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|MRS?\.?|MS\.?|MISS)\s*/i, '').replace(/\s+/g, '').toLowerCase(); }
-function isSelf_(p) { const n = normP_(p); return !!n && SELF_NAMES.some(x => n.indexOf(x.slice(0, 5)) === 0 && (x.indexOf(n.replace(/[x*]+$/i, '')) === 0 || n.indexOf(x) === 0)); }
+function isSelf_(p) { const n = normP_(p); return n.length >= 3 && U.self.some(x => n.indexOf(x.slice(0, Math.min(5, n.length))) === 0 && (x.indexOf(n.replace(/[x*]+$/i, '')) === 0 || n.indexOf(x) === 0)); }
 function knownShop_(p) {
   if (!p) return false;
   let shops = {};
-  try { shops = JSON.parse(PropertiesService.getScriptProperties().getProperty('SHOPS') || '{}'); } catch (e) {}
+  try { shops = JSON.parse(getP_('SHOPS') || '{}'); } catch (e) {}
   return !!shops[normP_(p)] || !!rules_()[norm_(p)];
 }
 function norm_(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -187,7 +234,7 @@ function scan_(text) {
   let dup = 0;
   const added = [];
   parts.forEach(t => {
-    const r = slip_(t, true);
+    let r = slip_(t, true);
     if (r.indexOf('🔕 ') === 0) r = r.slice(3);
     if (r.indexOf('บันทึก ') === 0) added.push(r.replace(/^บันทึก /, '').split(' · ').slice(0, 2).join(' '));
     else if (r.indexOf('สลิปนี้บันทึกไปแล้ว') === 0) dup++;
@@ -276,16 +323,19 @@ function parseSlip(text, todayIso) {
 }
 
 /* ---------- แจ้งเตือนเข้าแอพบัญชีครูเมื่อบันทึกสลิป (Web Push แบบไม่มีเนื้อหา) ---------- */
-function subs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH') || '[]'); } catch (e) { return []; } }
-function saveSubs_(a) { PropertiesService.getScriptProperties().setProperty('PUSH', JSON.stringify(a.slice(-5))); }
+function subs_() { try { return JSON.parse(getP_('PUSH') || '[]'); } catch (e) { return []; } }
+function saveSubs_(a) { setP_('PUSH', JSON.stringify(a.slice(-5))); }
 function addSub_(s) {
   if (!s || !/^https:\/\//.test(s.endpoint || '') || !s.pub || !s.priv) return;
   const a = subs_().filter(x => x.endpoint !== s.endpoint);
   a.push({ endpoint: s.endpoint, pub: s.pub, priv: s.priv });
   saveSubs_(a);
 }
-function pushAll_() {
+// kind: ว่าง = แจ้งเรื่องสลิป, breakfast/lunch/dinner/daily = แจ้งเตือนตามเวลา (แอพมาถามว่าเป็นเรื่องอะไรตอนได้รับ)
+function pushAll_(kind) {
   const a = subs_(), keep = [];
+  if (!a.length) return;
+  setP_('NOTE', kind ? JSON.stringify({ kind: kind, ts: Date.now() }) : 'null');
   a.forEach(s => {
     try {
       const aud = s.endpoint.match(/^https:\/\/[^\/]+/)[0];
@@ -345,6 +395,26 @@ function hash_(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return h.toString(36);
+}
+
+/* ---------- แจ้งเตือนตามเวลาให้สมาชิกครอบครัว ---------- */
+function remindFamily_(kind) {
+  members_().forEach(m => {
+    U = asMember_(m);
+    try { pushAll_(kind); } catch (e) { console.log(m.name + ' ' + e); }
+  });
+  U = OWNER;
+}
+function remindBreakfast() { remindFamily_('breakfast'); }
+function remindLunch() { remindFamily_('lunch'); }
+function remindDinner() { remindFamily_('dinner'); }
+function remindDaily() { remindFamily_('daily'); }
+/** กดเรียกใช้ฟังก์ชันนี้ 1 ครั้ง แล้วกดอนุญาต เพื่อเปิดแจ้งเตือนครอบครัว 08:30 · 12:30 · 19:00 · 22:00 */
+function setupReminders() {
+  const T = [['remindBreakfast', 8, 30], ['remindLunch', 12, 30], ['remindDinner', 19, 0], ['remindDaily', 22, 0]];
+  ScriptApp.getProjectTriggers().forEach(t => { if (T.some(x => x[0] === t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
+  T.forEach(x => ScriptApp.newTrigger(x[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(x[1]).nearMinute(x[2]).create());
+  console.log('ตั้งแจ้งเตือนครอบครัวแล้ว ' + T.length + ' เวลา');
 }
 
 /** ล้างรหัสลับ ใช้เมื่ออยากเชื่อมแอพใหม่ (เลือกฟังก์ชันนี้แล้วกด เรียกใช้) */

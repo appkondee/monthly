@@ -109,6 +109,17 @@ h2{font-size:19px;margin:18px 0 8px}
 .calday .cdh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}.calday .cdh small{display:block;font-size:12px;color:var(--mut)}
 .calday .cdh button{min-height:0;padding:2px 8px;font-size:16px;color:var(--mut)}
 .gs{color:var(--mut);font-weight:400}
+.fm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--rule)}.fm b{flex:1 1 100%}.fm small{color:var(--mut);font-weight:400}
+#joinSheet{font-size:19px;line-height:1.5}#joinSheet h2{font-size:26px;margin:4px 0 10px}#joinSheet ol{padding-left:0;list-style:none;margin:0}#joinSheet li{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px}
+#joinSheet li>i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue);color:var(--bg);font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
+#joinSheet .btn{width:100%;min-height:58px;font-size:20px;margin-top:10px}#joinSheet .inp{font-size:24px;min-height:58px}#joinSheet label{display:block;margin:14px 0 6px;font-weight:600}
+.fam a.pay{display:none}
+.easy #setSheet>:not(.ez),.easy .tools,.easy .bal,.easy .pay,.easy #todayBox,.easy #shopWrap,.easy #claimWrap,.easy .hp{display:none}
+.easy .wrap{font-size:19px}.easy .ezday{text-align:center;padding:6px 0 14px}.easy .ezday small{display:block;font-size:19px;opacity:.9}.easy .ezday b{display:block;font-family:Anuphan,sans-serif;font-size:clamp(52px,16vw,72px);line-height:1.1}
+.easy .io small{font-size:16px}.easy .io .num{font-size:24px}.easy .mon b{font-size:20px}.easy .meter{font-size:16px}.easy .tabs button{font-size:20px;min-height:56px}
+.easy .row{min-height:78px}.easy .row .t b{font-size:20px}.easy .row .t span{font-size:16px}.easy .row .amt{font-size:22px}.easy .day h3{font-size:17px}
+.easy .add{white-space:nowrap;font-size:23px;min-height:68px;padding-left:34px;padding-right:34px}.easy .sheet label.f{font-size:17px}.easy .sheet .btn{font-size:20px;min-height:56px}.easy .chips button{font-size:18px;min-height:52px}.easy .grp button,.easy .seg button{font-size:18px}.easy .inp{font-size:20px;min-height:54px}
+.ezday{display:none}.easy .ezday{display:block}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
 .cal .wd{text-align:center;font-size:12px;color:var(--mut);padding-bottom:2px}
 .cd{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:0;padding:0;font-size:14px;line-height:1.1;background:var(--pale);color:var(--ink)}
@@ -194,6 +205,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
     <b id="monLbl">…</b>
     <button class="ico" id="next" aria-label="เดือนถัดไป"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
+  <div class="ezday"><small>วันนี้ใช้ไป</small><b id="ezDay">0</b><small>บาท</small></div>
   <div class="bal"><small>คงเหลือเดือนนี้</small><div class="num" id="bal">0</div></div>
   <div class="io">
     <div><small>รายรับ</small><span class="num" id="sumIn">0</span></div>
@@ -249,16 +261,24 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 </form>
 
 <div class="sheet" id="setSheet" aria-label="ตั้งค่า">
-  <div class="grab"></div>
-  <h2>ตั้งค่า</h2>
-  <label class="f">สีธีม</label>
-  <div class="sw" id="skinSw"><button type="button" data-skin="blue" style="background:#1f3fbf" aria-label="ฟ้า"></button><button type="button" data-skin="pink" style="background:#d6336c" aria-label="ชมพู"></button><button type="button" data-skin="green" style="background:#0f8a6b" aria-label="เขียว"></button><button type="button" data-skin="purple" style="background:#6741d9" aria-label="ม่วง"></button><button type="button" data-skin="orange" style="background:#e8590c" aria-label="ส้ม"></button></div>
+  <div class="grab ez"></div>
+  <h2 class="ez">ตั้งค่า</h2>
+  <div id="famWrap" class="hide"><label class="f">ครอบครัว</label>
+  <div class="note" id="famBox"><p style="margin:0 0 8px">ส่งลิงก์ให้คนในบ้านทาง LINE กดครั้งเดียวใช้ได้เลย แต่ละคนมีบัญชีแยกกัน</p>
+    <div id="famList"></div>
+    <details style="margin-top:10px"><summary>เพิ่มสมาชิก</summary>
+      <input class="inp" id="famName" maxlength="30" placeholder="ชื่อเรียก เช่น แม่" style="margin-top:8px">
+      <input class="inp" id="famSelf" maxlength="60" placeholder="ชื่อ-นามสกุลในบัญชีธนาคาร" style="margin-top:8px">
+      <button type="button" class="btn sm" id="famAdd" style="margin-top:8px">เพิ่มสมาชิก</button></details>
+  </div></div>
+  <label class="f ez">สีธีม</label>
+  <div class="sw ez" id="skinSw"><button type="button" data-skin="blue" style="background:#1f3fbf" aria-label="ฟ้า"></button><button type="button" data-skin="pink" style="background:#d6336c" aria-label="ชมพู"></button><button type="button" data-skin="green" style="background:#0f8a6b" aria-label="เขียว"></button><button type="button" data-skin="purple" style="background:#6741d9" aria-label="ม่วง"></button><button type="button" data-skin="orange" style="background:#e8590c" aria-label="ส้ม"></button></div>
   <label class="f">รูปไอคอน</label>
   <div class="seg" id="iconSeg"><button type="button" data-ic="line" aria-pressed="true" style="flex:1">เส้นเรียบ</button><button type="button" data-ic="emoji" aria-pressed="false" style="flex:1">ภาพสีสัน 🍜🚗💰</button></div>
-  <label class="f" for="incSet">ตัวช่วยตั้งงบ · ใส่เงินเดือนแล้วเลือกสไตล์ แอพคำนวณงบให้ทันที</label>
-  <input class="inp" id="incSet" inputmode="decimal" placeholder="เงินเดือนสุทธิต่อเดือน เช่น 30000">
-  <div class="stl" id="stlSeg"></div>
-  <div id="cbNote" class="plan"></div>
+  <label class="f ez" for="incSet">ตัวช่วยตั้งงบ · ใส่เงินเดือนแล้วเลือกสไตล์ แอพคำนวณงบให้ทันที</label>
+  <input class="inp ez" id="incSet" inputmode="decimal" placeholder="เงินเดือนสุทธิต่อเดือน เช่น 30000">
+  <div class="stl ez" id="stlSeg"></div>
+  <div id="cbNote" class="plan ez"></div>
   <label class="f" for="budget">งบรายจ่ายต่อเดือน (บาท)</label>
   <input class="inp" id="budget" inputmode="decimal" placeholder="เช่น 25000">
   <label class="f" for="dayGoal">เป้าใช้จ่ายต่อวัน (บาท) · เว้นว่าง = คิดจากงบรายเดือน</label>
@@ -283,8 +303,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
       <p style="margin:8px 0 0;font-size:13px">ลิงก์สำหรับคำสั่งลัดมีรหัสลับอยู่ด้วย ใช้วางในคำสั่งลัด หรือใช้เชื่อม iPad/เครื่องที่สองเท่านั้น อย่าส่งให้คนอื่น</p>
     </div>
   </div>
-  <label class="f">แจ้งเตือนบันทึกค่าอาหาร (เช้า 08:30 · กลางวัน 12:30 · เย็น 19:00)</label>
-  <div class="note" id="pushBox">
+  <label class="f ez">แจ้งเตือน (เช้า 08:30 · กลางวัน 12:30 · เย็น 19:00 · สรุปยอด 22:00)</label>
+  <div class="note ez" id="pushBox">
     <p id="pushMsg" style="margin:0 0 10px"></p>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" id="pushOn">เปิดการแจ้งเตือน</button>
@@ -315,7 +335,8 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
     <input type="file" id="rsFile" accept=".json,application/json" class="hide">
   </div>
   <div class="note" id="storeNote"></div>
-  <div class="acts"><button class="btn" id="setDone">เสร็จ</button></div>
+  <button type="button" class="btn ghost hide ez" id="easyBtn" style="width:100%;margin-top:14px"></button>
+  <div class="acts ez"><button class="btn" id="setDone">เสร็จ</button></div>
 </div>
 
 <div class="sheet" id="catSheet" aria-label="จัดการหมวดหมู่">
@@ -362,6 +383,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <input class="inp" id="scName" autocomplete="off">
   <p style="font-size:13px;color:var(--mut);margin:8px 0 0">ปุ่ม “ส่งสลิปล่าสุดอีกครั้ง” จะเปิดแอพคำสั่งลัดให้อ่านรูปล่าสุดในอัลบั้มแล้วส่งเข้าชีต ส่งซ้ำได้ไม่บันทึกซ้ำ เสร็จแล้วกลับมาที่แอพนี้เพื่อดูผล</p>
 </div>
+<div class="sheet" id="joinSheet" aria-label="เริ่มใช้งาน"><div id="joinBody"></div></div>
 <div class="toast" id="toast" role="status"><span id="toastTx"></span><button id="toastBtn" class="hide">เลิกทำ</button></div>
 
 <script>
@@ -434,7 +456,8 @@ let cur=ymOf(today()),tab="list",filt="all";
 let db=null,uid=null,mode="loading",chain={};
 
 /* ---------- storage ---------- */
-const LKEY="teacher-ledger-v1";
+const LKEY="teacher-ledger-v1",FAMILY=LKEY.startsWith("family");
+const isEasy=()=>FAMILY&&!settings.full;
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");months=o.months||{};settings=o.settings||{budget:0};if(!settings.cb||typeof settings.cb!=="object")settings.cb={};try{applyCats()}catch(e){}
   let ch=false;for(const k in months)for(const x of months[k])if(OLD[x.c]){x.c=OLD[x.c];ch=true}if(ch)saveLocal()}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({months,settings}))}catch(e){}mirrorFood()}
@@ -509,7 +532,7 @@ async function doSync(){
       for(const x of j.items||[]){const it=clean(x);if(!it.id||!/^\d{4}-\d{2}-\d{2}$/.test(it.d||""))continue;(m[it.d.slice(0,7)]=m[it.d.slice(0,7)]||[]).push(it);base[it.id]=sig(it)}
       const cbKeep=settings.cb||{};months=m;settings.budget=Number(j.budget)||0;
       settings.cb=j.cb&&typeof j.cb==="object"?j.cb:cbKeep;if(j.cb)sync.cbDirty=false;
-      sync.base=base;sync.budget=settings.budget;sync.at=Date.now();saveSync();saveLocal();
+      sync.base=base;sync.me=j.me||null;sync.budget=settings.budget;sync.at=Date.now();saveSync();saveLocal();
     }
     syncErr="";registerPush();
   }catch(e){syncErr=e.code==="bad_key"?"รหัสไม่ตรงกับสคริปต์ ให้เชื่อมต่อใหม่":"ซิงก์ไม่สำเร็จ (ไม่มีเน็ต?) จะลองใหม่เมื่อเปิดแอพ"}
@@ -610,9 +633,9 @@ function planBudget(inc,sid){
   const room=Math.max(0,spend-fixed);let need=0,want=0,kN=1,kW=1;const alv=[];
   if(tpl){const f=Math.min(1,room/(inc*(1-st.save))),al=st.alloc||[],wT=inc*st.want*f;
     for(const[c,r,lb,col]of al){const v=Math.round(inc*r*f/100)*100;cb[c]=v;alv.push([v,col,lb])}
-    const nT=room-wT-alv.reduce((a,x)=>a+x[0],0),ww=Object.entries(TPL.want).filter(([c])=>!al.some(a=>a[0]===c)),W=ww.reduce((a,x)=>a+x[1],0);
+    const nT=room-wT-alv.reduce((a,x)=>a+x[0],0),ww=Object.entries(TPL.want).filter(([c])=>!al.some(a=>a[0]===c)&&!isHid("out",c)),W=ww.reduce((a,x)=>a+x[1],0),nw=Object.entries(TPL.need).filter(([c])=>!isHid("out",c)),NW=nw.reduce((a,x)=>a+x[1],0);
     const rn=v=>v>0?Math.max(100,Math.round(v/100)*100):0;
-    for(const[c,w]of Object.entries(TPL.need)){cb[c]=rn(nT*w/50);need+=cb[c]}
+    for(const[c,w]of nw){cb[c]=rn(nT*w/NW);need+=cb[c]}
     for(const[c,w]of ww){cb[c]=rn(wT*w/W);want+=cb[c]}}
   else{const wl=EXPCATS.map(e=>e[0]).filter(c=>!FIXEDCAT.includes(c)&&!NEEDCAT.includes(c));
     const tN=NEEDCAT.reduce((s,c)=>s+avg(c),0);kN=tN>room?room/tN:1;
@@ -803,7 +826,8 @@ function periodsHTML(){const per=salaryPeriods();
 function migrateCoffee(){const ch=new Set();
   for(const ym in months)for(const x of months[ym])if(x.t==="out"&&x.c===FOOD&&COFFEE_RE.test(shopKnown(x)||"")){x.c=COFFEE;ch.add(ym)}
   if(ch.size)persist();return ch.size}
-function render(){SHOPIX=null;migrateCoffee();
+function render(){SHOPIX=null;migrateCoffee();document.body.classList.toggle("easy",isEasy());document.body.classList.toggle("fam",FAMILY);
+  $("ezDay").textContent=fmt(items(ymOf(today())).filter(x=>x.t==="out"&&x.d===today()).reduce((s,x)=>s+Number(x.a),0));
   const a=items(cur),i=sum(a,"in"),o=sum(a,"out"),b=i-o;
   $("monLbl").textContent=monName(cur);
   $("bal").textContent=(b<0?"−":"")+fmt(Math.abs(b));
@@ -811,7 +835,7 @@ function render(){SHOPIX=null;migrateCoffee();
   const bud=settings.budget||0,m=$("meter");
   if(bud>0){const p=Math.min(100,o/bud*100);m.className="meter"+(o>bud?" over":"");
     m.innerHTML=`<div style="display:flex;justify-content:space-between"><span>ใช้ไป ${p.toFixed(0)}% ของงบ ${fmt(bud)}</span><span>${o>bud?"เกินงบ "+fmt(o-bud):"เหลือ "+fmt(bud-o)}</span></div><div class="bar"><i style="width:${p}%"></i></div>`;}
-  else m.innerHTML=`<button id="budLink">+ ตั้งงบรายจ่ายต่อเดือน</button>`;
+  else m.innerHTML=isEasy()?"":`<button id="budLink">+ ตั้งงบรายจ่ายต่อเดือน</button>`;
   AVG=dailyAvg();
   if(cur===ymOf(today())&&AVG>0){const tv=dayVar(today()),h=heat(tv);
     m.innerHTML+=`<div class="today" id="todayBox" style="background:${h.bg};color:${h.fg}">${foodMode()?"วันนี้ค่ากิน":"วันนี้ใช้ไป"} <b>${fmt(Math.round(tv))}</b> บาท · เฉลี่ยวันละ ${fmt(Math.round(AVG))} บาท<br><b>${h.txt}</b><small>เทียบกับ 30 วันก่อนหน้า · ${modeNote()} · แตะเพื่อสลับโหมด</small></div>`}
@@ -869,6 +893,7 @@ function split(a){
   <div class="sl"><span><b class="fd">${icon("out",FOOD,18)} ของกิน</b>${fmt(f)} บาท · ${p.toFixed(0)}%</span><span style="text-align:right"><b>${svg("bag",18)} ไม่ใช่ของกิน</b>${fmt(n)} บาท · ${(100-p).toFixed(0)}%</span></div>`;
 }
 function renderSum(a){
+  if(isEasy()){$("p-sum").innerHTML=`${split(a)}<h2>จ่ายค่าอะไรไปบ้าง</h2>${bars(a,"out")}<h2>รายรับ</h2>${bars(a,"in")}`;return}
   const ms=[5,4,3,2,1,0].map(k=>shift(cur,-k)),vals=ms.map(m=>[sum(items(m),"in"),sum(items(m),"out")]);
   const mx=Math.max(1,...vals.flat()),prevO=sum(items(shift(cur,-1)),"out"),o=sum(a,"out");
   const days=a.length?new Set(a.filter(x=>x.t==="out").map(x=>x.d)).size:0;
@@ -981,13 +1006,14 @@ async function pushState(){
   on.classList.remove("hide");
   if(Notification.permission==="denied"){msg.textContent="การแจ้งเตือนถูกปิดไว้ เปิดได้ที่ การตั้งค่า iPhone → การแจ้งเตือน → บัญชีครู";on.classList.add("hide");return}
   const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
-  if(sub&&Notification.permission==="granted"){showCode(sub);msg.textContent="เปิดการแจ้งเตือนในเครื่องนี้แล้ว ถ้าวางรหัสใน GitHub แล้ว จะเริ่มแจ้งเตือนรอบถัดไป";on.textContent="สร้างรหัสใหม่";$("pushTest").classList.remove("hide")}
+  if(sub&&Notification.permission==="granted"){showCode(sub);msg.textContent="เปิดการแจ้งเตือนในเครื่องนี้แล้ว ถ้าวางรหัสใน GitHub แล้ว จะเริ่มแจ้งเตือนรอบถัดไป";on.textContent="สร้างรหัสใหม่";if(FAMILY){msg.textContent="เปิดการแจ้งเตือนแล้ว";on.classList.add("hide")}$("pushTest").classList.remove("hide")}
   else{msg.textContent="แอพจะถามวันละ 3 ครั้งว่าบันทึกค่าอาหารมื้อนั้นแล้วหรือยัง แตะแจ้งเตือนเพื่อบันทึกได้ทันที";on.textContent="เปิดการแจ้งเตือน";$("pushCodeWrap").classList.add("hide");$("pushTest").classList.add("hide")}
 }
-async function showCode(sub){const k=await vapid(),j=sub.toJSON();
+async function showCode(sub){if(FAMILY)return;const k=await vapid(),j=sub.toJSON();
   $("pushCode").value=JSON.stringify({s:{endpoint:j.endpoint,keys:j.keys},pub:k.pub,priv:k.priv});
   $("pushLink").href=repoLink();$("pushCodeWrap").classList.remove("hide")}
-$("pushOn").onclick=async()=>{
+$("pushOn").onclick=enablePush;
+async function enablePush(){
   try{const p=await Notification.requestPermission();if(p!=="granted"){toast("ยังไม่ได้อนุญาตการแจ้งเตือน");pushState();return}
     const reg=await navigator.serviceWorker.ready,k=await vapid();
     let sub=await reg.pushManager.getSubscription();
@@ -995,7 +1021,7 @@ $("pushOn").onclick=async()=>{
     if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&b64u(cur)!==k.pub){await sub.unsubscribe();sub=null}}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.pub)});
     await pushState();if(sync){sync.pushEp=null;registerPush()}toast("เปิดการแจ้งเตือนแล้ว")}
-  catch(e){toast("เปิดการแจ้งเตือนไม่สำเร็จ");pushState()}};
+  catch(e){toast("เปิดการแจ้งเตือนไม่สำเร็จ");pushState()}}
 $("pushCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("pushCode").value);toast("คัดลอกรหัสแล้ว")}catch(e){$("pushCode").select();toast("กดค้างที่รหัสเพื่อคัดลอก")}};
 $("pushTest").onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;
   await reg.showNotification("บัญชีครู",{body:"ทดสอบ: การแจ้งเตือนใช้งานได้",icon:"icons/icon-192.png",data:{url:"./"}});}catch(e){toast("แสดงแจ้งเตือนไม่ได้")}};
@@ -1037,7 +1063,52 @@ $("catDone").onclick=()=>{$("catSheet").classList.remove("on");
   const old={};for(const i of $("cbList").querySelectorAll("input"))old[i.dataset.c]=i.value;
   $("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${esc(old[c]??((settings.cb||{})[c]||""))}" placeholder="ไม่ตั้ง"></label>`).join("");
   open("setSheet");render()};
-function openSet(){styleUI();pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";$("incSet").value=settings.inc||"";
+/* ---------- family: owner side ---------- */
+const famBase=()=>location.origin+location.pathname.replace(/[^\/]*$/,"")+"family/";
+const famLink=k=>famBase()+"?join="+sync.url.split("/").slice(-2)[0]+"."+k+"&openExternalBrowser=1";
+let FAM=[];
+function famUI(){$("famList").innerHTML=FAM.map((m,i)=>`<div class="fm"><b>${esc(m.name)} <small>${m.push?"· เปิดแจ้งเตือนแล้ว":""}</small></b><button type="button" class="btn sm" data-fl="${i}">ส่งลิงก์แอพ</button><button type="button" class="btn sm ghost" data-fs="${i}">คัดลอกลิงก์สลิป</button></div>`).join("")}
+async function famLoad(){if(FAMILY||!sync||!(sync.me&&sync.me.owner)){$("famWrap").classList.add("hide");return}
+  $("famWrap").classList.remove("hide");try{FAM=(await callGs({op:"family"})).members||[];famUI()}catch(e){$("famList").textContent="โหลดรายชื่อไม่สำเร็จ"}}
+$("famList").onclick=async e=>{const l=e.target.closest("[data-fl]"),c=e.target.closest("[data-fs]");
+  if(l){const m=FAM[l.dataset.fl],url=famLink(m.k),text="แอพบัญชีบ้านเราของ"+m.name+" กดลิงก์นี้แล้วทำตามที่หน้าจอบอก (ลิงก์ส่วนตัว อย่าส่งต่อ)";
+    try{if(navigator.share){await navigator.share({text:text+"\n"+url});return}await navigator.clipboard.writeText(url);toast("คัดลอกลิงก์ของ"+m.name+"แล้ว")}catch(x){if(x&&x.name!=="AbortError")toast("ส่งลิงก์ไม่สำเร็จ")}}
+  if(c){const m=FAM[c.dataset.fs];try{await navigator.clipboard.writeText(sync.url+"?k="+m.k);toast("คัดลอกลิงก์สลิปของ"+m.name+"แล้ว")}catch(x){toast("คัดลอกไม่สำเร็จ")}}};
+$("famAdd").onclick=async()=>{const name=$("famName").value.trim(),self=$("famSelf").value.trim();if(!name){toast("ใส่ชื่อก่อน");return}
+  try{FAM=(await callGs({op:"family_add",name,self})).members;$("famName").value=$("famSelf").value="";famUI();toast("เพิ่ม"+name+"แล้ว")}catch(e){toast(e.code==="dup_name"?"มีชื่อนี้แล้ว":"เพิ่มไม่สำเร็จ")}};
+/* ---------- family: member side ---------- */
+const JOINRE=/[?&]join=([\w-]+)\.([\w-]+)/;
+function famDefaults(){const hide=["out|สหกรณ์ออมทรัพย์ครู","out|ช.พ.ค./ช.พ.ส.","out|สื่อการสอน/ห้องเรียน","out|อบรม/พัฒนาตนเอง","out|เงินโรงเรียน","in|เงินโรงเรียน","in|เงินวิทยฐานะ","in|ค่าตอบแทนพิเศษ","in|สอนพิเศษ/รายได้เสริม","in|เงินเบิกคืน","in|ปันผลสหกรณ์"];
+  settings.cats={hide,add:[{t:"in",n:"บำนาญ/เบี้ยยังชีพ",c:"#2e7d32",i:"👵"},{t:"in",n:"เงินจากลูกหลาน",c:"#d81b60",i:"💝"},{t:"in",n:"ขายของ/ค่าจ้าง",c:"#fb8c00",i:"🧺"}]};applyCats();saveLocal()}
+async function joinWith(m){const b=$("joinGo");if(b){b.disabled=true;b.textContent="กำลังเชื่อมต่อ…"}
+  const s={url:"https://script.google.com/macros/s/"+m[1]+"/exec",k:m[2],base:{},budget:null,at:0};
+  try{const j=await callGs({op:"hello"},s);if(!j.me||j.me.owner)throw 0;s.me=j.me;if(!settings.cats)famDefaults();sync=s;saveSync();await doSync();
+    if(standalone())history.replaceState(null,"",location.pathname);welcome(1)}
+  catch(e){joinView(e&&e.code==="bad_key"?"ลิงก์นี้ใช้ไม่ได้แล้ว ให้ขอลิงก์ใหม่":"เชื่อมต่อไม่ได้ เช็คอินเทอร์เน็ตแล้วลองอีกครั้ง",m)}}
+function joinView(err,m){const inLine=/\bLine\//i.test(navigator.userAgent);let h;
+  if(err)h=`<h2>ยังเข้าไม่ได้</h2><p>${esc(err)}</p>${m?`<button type="button" class="btn" id="joinGo">ลองอีกครั้ง</button>`:""}`;
+  else if(standalone()&&m)h=`<h2>กำลังเปิดบัญชี…</h2><p>รอสักครู่</p>`;
+  else if(standalone()||!m)h=`<h2>วางลิงก์ที่ได้รับ</h2><p>กดค้างที่ลิงก์ใน LINE แล้วเลือกคัดลอก จากนั้นวางในช่องนี้</p><input class="inp" id="joinTx" autocomplete="off" placeholder="วางลิงก์ที่นี่"><button type="button" class="btn" id="joinPaste">ต่อไป</button>`;
+  else if(inLine)h=`<h2>เปิดใน Safari ก่อน</h2><ol><li><i>1</i><span>แตะปุ่ม <b>⋮</b> หรือ <b>ปุ่มแชร์</b> ที่มุมจอ</span></li><li><i>2</i><span>เลือก <b>เปิดใน Safari</b> หรือ <b>เปิดในเบราว์เซอร์อื่น</b></span></li></ol>`;
+  else h=`<h2>เพิ่มแอพลงหน้าจอ</h2><ol><li><i>1</i><span>แตะปุ่มแชร์ <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-5px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg> ของ Safari<br><small>ถ้าไม่เห็น ให้แตะปุ่ม <b>⋯</b> ก่อน</small></span></li><li><i>2</i><span>เลื่อนลงแล้วเลือก <b>เพิ่มไปยังหน้าจอโฮม</b></span></li><li><i>3</i><span>แตะ <b>เพิ่ม</b> ที่มุมขวาบน</span></li><li><i>4</i><span>กลับไปหน้าจอ แล้วเปิดแอพ <b>บัญชีครู</b></span></li></ol>`;
+  $("joinBody").innerHTML=h;open("joinSheet");
+  if($("joinGo"))$("joinGo").onclick=()=>joinWith(m);
+  if($("joinPaste"))$("joinPaste").onclick=()=>{const x=JOINRE.exec($("joinTx").value);if(!x){toast("ลิงก์ไม่ถูกต้อง");return}joinView("",x);joinWith(x)}}
+function welcome(n){
+  if(n===1){let st=settings.style||"bal";
+    $("joinBody").innerHTML=`<h2>สวัสดี คุณ${esc((sync.me||{}).name||"")}</h2><label for="welInc">มีรายรับเดือนละเท่าไร</label><input class="inp" id="welInc" inputmode="decimal" placeholder="เช่น 10000" value="${settings.inc||""}"><label>อยากเก็บเงินแบบไหน</label><div class="stl" id="welSt"></div><button type="button" class="btn" id="welGo">ต่อไป</button><button type="button" class="btn ghost" id="welSkip">ข้ามไปก่อน</button>`;
+    const ui=()=>{$("welSt").innerHTML=[["easy","สบายๆ","เก็บ 10%"],["bal","สมดุล","เก็บ 20%"],["saver","เก็บจริงจัง","เก็บ 30%"]].map(x=>`<button type="button" data-st="${x[0]}" aria-pressed="${x[0]===st}"><b style="font-size:19px">${x[1]}</b><span style="font-size:16px">${x[2]}</span></button>`).join("")};ui();
+    $("welSt").onclick=e=>{const b=e.target.closest("[data-st]");if(b){st=b.dataset.st;ui()}};$("welSkip").onclick=()=>welcome(2);
+    $("welGo").onclick=()=>{const v=parseFloat($("welInc").value.replace(/,/g,""))||0;if(!(v>0)){toast("ใส่จำนวนเงินก่อน หรือกดข้าม");return}
+      const r=planBudget(v,st);Object.assign(settings,{inc:v,style:st,budget:r.spend,cb:r.cb});sync.cbDirty=true;saveSync();persist();render();welcome(2)}}
+  else{$("joinBody").innerHTML=`<h2>เปิดการแจ้งเตือน</h2><p>แอพจะเตือนให้จดค่าอาหาร เช้า กลางวัน เย็น และบอกตอน 4 ทุ่มว่าวันนี้ใช้เงินไปเท่าไร</p><p>เมื่อมีข้อความถาม ให้แตะ <b>อนุญาต</b></p><button type="button" class="btn" id="welPush">เปิดการแจ้งเตือน</button><button type="button" class="btn ghost" id="welEnd">ไว้ทีหลัง</button>`;
+    $("welPush").onclick=async()=>{await enablePush();close()};$("welEnd").onclick=close}
+  open("joinSheet")}
+function famBoot(){if(!FAMILY)return;const m=JOINRE.exec(location.search);
+  if(sync){if(m&&standalone())history.replaceState(null,"",location.pathname);return}
+  joinView("",m);if(m&&standalone())joinWith(m)}
+$("easyBtn").onclick=()=>{settings.full=!settings.full;persist();render();openSet()};
+function openSet(){styleUI();famLoad();$("easyBtn").classList.toggle("hide",!FAMILY);$("easyBtn").textContent=settings.full?"กลับไปแบบใช้ง่าย":"แสดงแบบเต็ม";pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";$("incSet").value=settings.inc||"";
   $("cbAuto").checked=!!settings.cbAuto;$("cbNote").innerHTML="";selStyle=settings.style||"bal";stlUI();
   const cb=settings.cb||{};$("cbList").innerHTML=EXPCATS.map(([c,col])=>`<label class="cbr"><i style="color:${col}">${icon("out",c,18)}</i><span>${esc(c)}</span><input class="inp" inputmode="decimal" data-c="${esc(c)}" value="${cb[c]||""}" placeholder="ไม่ตั้ง"></label>`).join("");
   $("storeNote").textContent=mode==="cloud"?"ข้อมูลเป็นของคุณคนเดียว แม้แชร์ลิงก์ให้เพื่อนครู แต่ละคนจะเห็นเฉพาะบัญชีของตัวเอง":"ข้อมูลเก็บอยู่ใน iPhone/iPad เครื่องนี้เท่านั้น ไม่ส่งขึ้นอินเทอร์เน็ต แนะนำให้กด “สำรองข้อมูล” แล้วบันทึกไฟล์ลงแอพไฟล์หรือ iCloud Drive ทุกเดือน ถ้าลบแอพออกจากหน้าจอโฮม ข้อมูลจะหายไปด้วย";
@@ -1055,7 +1126,7 @@ $("prev").onclick=()=>{cur=shift(cur,-1);render()};
 $("next").onclick=()=>{cur=shift(cur,1);render()};
 $("addBtn").onclick=()=>openTx();
 $("setBtn").onclick=openSet;$("setDone").onclick=saveSet;
-$("scrim").onclick=close;$("cancelBtn").onclick=close;
+$("scrim").onclick=()=>{if(!$("joinSheet").classList.contains("on"))close()};$("cancelBtn").onclick=close;
 $("txSheet").onsubmit=save;$("delBtn").onclick=del;
 $("typeSeg").onclick=e=>{const b=e.target.closest("button");if(b){type=b.dataset.t;drawType()}};
 $("time").addEventListener("input",mealHint);
@@ -1098,7 +1169,7 @@ document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");i
 document.addEventListener("click",e=>{
   const p=e.target.closest("[data-paid]");if(p){markPaid(p.dataset.paid,p.dataset.ym);return}
   const r=e.target.closest(".row");if(r&&r.closest("#slipSheet"))close();if(r){const x=items(r.dataset.ym).find(i=>i.id===r.dataset.id);if(x)openTx(x)}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("joinSheet").classList.contains("on"))close()});
 $("dlBtn").onclick=()=>shareFile("บัญชีครู-"+today()+".csv",csv(),"text/csv");
 $("bkBtn").onclick=()=>shareFile("สำรองบัญชีครู-"+today()+".json",JSON.stringify({app:"teacher-ledger",v:1,months,settings,salary:(()=>{try{return JSON.parse(localStorage.getItem("teacher-salary-v1")||"{}")}catch(e){return{}}})()}),"application/json");
 $("rsBtn").onclick=()=>$("rsFile").click();
@@ -1113,7 +1184,7 @@ $("rsFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
   }catch(err){toast("ไฟล์นี้ใช้กู้คืนไม่ได้")}};
 $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast("คัดลอกแล้ว วางใน Google Sheets ได้เลย")}catch(e){toast("คัดลอกไม่สำเร็จ")}};
 
-render();boot();mirrorFood();
+render();boot();mirrorFood();famBoot();
 {const m=location.search.match(/[?&]slip=([^&]+)/);if(m){pendingSlip=decodeURIComponent(m[1]);history.replaceState(null,"",location.pathname);openPendingSlip()}}
 if(/[?&]add=food/.test(location.search)){history.replaceState(null,"",location.pathname);cur=ymOf(today());render();setTimeout(()=>{openTx();type="out";cat=FOOD;drawType()},300)}
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.slip){pendingSlip=e.data.slip;openPendingSlip();if(pendingSlip)doSync();return}if(e.data&&e.data.add==="food"){cur=ymOf(today());render();openTx();type="out";cat=FOOD;drawType()}});
