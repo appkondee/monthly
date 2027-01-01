@@ -398,6 +398,7 @@ function hash_(s) {
 }
 
 /* ---------- แจ้งเตือนตามเวลาให้สมาชิกครอบครัว ---------- */
+// ตั้งเวลาที่เมนู ทริกเกอร์ (รูปนาฬิกา): remindBreakfast 8–9 · remindLunch 12–13 · remindDinner 19–20 · remindDaily 22–23
 function remindFamily_(kind) {
   members_().forEach(m => {
     U = asMember_(m);
@@ -409,14 +410,6 @@ function remindBreakfast() { remindFamily_('breakfast'); }
 function remindLunch() { remindFamily_('lunch'); }
 function remindDinner() { remindFamily_('dinner'); }
 function remindDaily() { remindFamily_('daily'); }
-/** กดเรียกใช้ฟังก์ชันนี้ 1 ครั้ง แล้วกดอนุญาต เพื่อเปิดแจ้งเตือนครอบครัว 08:30 · 12:30 · 19:00 · 22:00 */
-function setupReminders() {
-  const T = [['remindBreakfast', 8, 30], ['remindLunch', 12, 30], ['remindDinner', 19, 0], ['remindDaily', 22, 0]];
-  ScriptApp.getProjectTriggers().forEach(t => { if (T.some(x => x[0] === t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
-  T.forEach(x => ScriptApp.newTrigger(x[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(x[1]).nearMinute(x[2]).create());
-  console.log('ตั้งแจ้งเตือนครอบครัวแล้ว ' + T.length + ' เวลา');
-}
-
 /** ล้างรหัสลับ ใช้เมื่ออยากเชื่อมแอพใหม่ (เลือกฟังก์ชันนี้แล้วกด เรียกใช้) */
 function resetKey() { PropertiesService.getScriptProperties().deleteProperty('KEY'); }
 
