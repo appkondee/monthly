@@ -501,7 +501,7 @@ async function doSync(){
     for(const id in local)if(sync.base[id]!==local[id])ops.push({op:"put",item:JSON.parse(local[id])});
     for(const id in sync.base)if(!(id in local))ops.push({op:"del",id});
     const bud=(settings.budget||0)!==sync.budget?(settings.budget||0):null;
-    const j=await callGs({op:"sync",ops,budget:bud,cb:sync.cbDirty?(settings.cb||{}):null});
+    const j=await callGs({op:"sync",ops,budget:bud,cb:sync.cbDirty?(settings.cb||{}):null,shops:settings.alias||{}});
     loadLocal();
     if(JSON.stringify(months)!==snap){again=true}
     else{

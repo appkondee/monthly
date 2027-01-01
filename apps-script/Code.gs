@@ -52,6 +52,7 @@ function handle_(q) {
       applyOps_(q.ops || []);
       if (q.budget != null && q.budget !== '') props.setProperty('BUDGET', String(Number(q.budget) || 0));
       if (q.cb && typeof q.cb === 'object') props.setProperty('CB', JSON.stringify(q.cb));
+      if (q.shops && typeof q.shops === 'object') props.setProperty('SHOPS', JSON.stringify(q.shops));
       return json_({ ok: true, items: readAll_(), budget: Number(props.getProperty('BUDGET') || 0), cb: JSON.parse(props.getProperty('CB') || 'null') });
     }
     if (q.text != null) return text_(q.mode === 'scan' ? scan_(String(q.text)) : slip_(String(q.text)));
@@ -137,6 +138,16 @@ function setRule_(name, cat) {
   }
   r.appendRow([name, cat]);
 }
+// ชื่อบัญชีตัวเอง: โอนให้ชื่อนี้ไม่ต้องแจ้งเตือน
+const SELF_NAMES = ['ตุลธรวงค์ใจ'];
+function normP_(s) { return String(s || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|MRS?\.?|MS\.?|MISS)\s*/i, '').replace(/\s+/g, '').toLowerCase(); }
+function isSelf_(p) { const n = normP_(p); return !!n && SELF_NAMES.some(x => n.indexOf(x.slice(0, 5)) === 0 && (x.indexOf(n.replace(/[x*]+$/i, '')) === 0 || n.indexOf(x) === 0)); }
+function knownShop_(p) {
+  if (!p) return false;
+  let shops = {};
+  try { shops = JSON.parse(PropertiesService.getScriptProperties().getProperty('SHOPS') || '{}'); } catch (e) {}
+  return !!shops[normP_(p)] || !!rules_()[norm_(p)];
+}
 function norm_(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 /* ---------- รับสลิปจากคำสั่งลัด ---------- */
@@ -166,8 +177,9 @@ function slip_(text, quiet) {
     n: s.p ? 'โอนให้ ' + s.p : 'จากสลิป', cl: 0, ts: now, src: 'slip', ref: s.ref, p: s.p
   };
   applyOps_([{ op: 'put', item: it }]);
-  if (!quiet) try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
-  return 'บันทึก ' + fmt_(s.a) + ' บาท' + (s.p ? ' · ' + s.p : '') + ' · ' + (cat === PENDING ? 'แตะในแอพเพื่อเลือกหมวด' : 'หมวด ' + cat);
+  const silent = isSelf_(s.p) || knownShop_(s.p);
+  if (!quiet && !silent) try { pushAll_(); } catch (err) { console.log('push failed: ' + err); }
+  return (silent ? '🔕 ' : '') + 'บันทึก ' + fmt_(s.a) + ' บาท' + (s.p ? ' · ' + s.p : '') + ' · ' + (cat === PENDING ? 'แตะในแอพเพื่อเลือกหมวด' : 'หมวด ' + cat);
 }
 // เช็คสลิปที่ขาด: รับข้อความหลายสลิปคั่นด้วย =====SLIP===== บันทึกเฉพาะใบที่ยังไม่มี แล้วสรุปผล
 function scan_(text) {
@@ -176,6 +188,7 @@ function scan_(text) {
   const added = [];
   parts.forEach(t => {
     const r = slip_(t, true);
+    if (r.indexOf('🔕 ') === 0) r = r.slice(3);
     if (r.indexOf('บันทึก ') === 0) added.push(r.replace(/^บันทึก /, '').split(' · ').slice(0, 2).join(' '));
     else if (r.indexOf('สลิปนี้บันทึกไปแล้ว') === 0) dup++;
   });
