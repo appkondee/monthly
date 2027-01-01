@@ -6,12 +6,13 @@ on:
     - cron: "30 1 * * *"   # 08:30 เช้า
     - cron: "30 5 * * *"   # 12:30 กลางวัน
     - cron: "0 12 * * *"   # 19:00 เย็น
+    - cron: "0 15 * * *"   # 22:00 สรุปรายจ่ายวันนี้
   workflow_dispatch:
     inputs:
       meal:
         description: "มื้อที่จะทดสอบส่ง"
         type: choice
-        options: [breakfast, lunch, dinner]
+        options: [breakfast, lunch, dinner, daily]
         default: lunch
 
 jobs:

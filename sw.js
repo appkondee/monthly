@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v43";
+const CACHE = "teacher-ledger-v44";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -36,6 +36,56 @@ function bkkToday() {
   const d = new Date(Date.now() + 7 * 3600e3);
   return d.toISOString().slice(0, 10);
 }
+// ---------- สรุปรายจ่ายประจำวัน (ส่งตอน 22:00) ----------
+const FIXED0 = ["บัตรเครดิต","เงินกลุ่ม","เงินโรงเรียน","ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","สหกรณ์ออมทรัพย์ครู","ช.พ.ค./ช.พ.ส.","ประกัน/เงินออม"];
+const baht = n => Math.round(n).toLocaleString("th-TH");
+async function dailyNote() {
+  const t = bkkToday();
+  let title = "สรุปวันนี้", body = "แตะเพื่อดูรายจ่ายวันนี้ในแอพบัญชีครู";
+  try {
+    const c = await caches.open("teacher-state");
+    let b = {};
+    try { const br = await c.match("./__budget"); if (br) b = await br.json(); } catch (_) {}
+    const fixed = b.fixed || FIXED0;
+    let items = null;
+    const sr = await c.match("./__sync");
+    if (sr) {
+      const s = await sr.json();
+      const res = await fetch(s.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ op: "sync", k: s.k, ops: [] }) });
+      const j = await res.json();
+      if (j.ok) items = j.items || [];
+    }
+    if (!items) {
+      const fr = await c.match("./__food-today");
+      if (fr) { const f = await fr.json(); if (f.d === t) items = (f.f || []).map(x => ({ t: "out", c: "ของกิน", a: x.a, d: t })); }
+    }
+    if (items) {
+      const out = items.filter(x => x.t === "out");
+      const today = out.filter(x => x.d === t);
+      const all = today.reduce((a, x) => a + Number(x.a || 0), 0);
+      const vr = today.filter(x => !fixed.includes(x.c)), v = vr.reduce((a, x) => a + Number(x.a || 0), 0);
+      const by = {};
+      vr.forEach(x => by[x.c] = (by[x.c] || 0) + Number(x.a || 0));
+      const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => k + " " + baht(n)).join(" · ");
+      // ค่าเฉลี่ย 30 วันก่อนหน้า (ไม่รวมค่าผ่อน)
+      const d0 = new Date(t + "T00:00:00Z"), from = new Date(d0 - 30 * 864e5).toISOString().slice(0, 10);
+      const avg = out.filter(x => x.d >= from && x.d < t && !fixed.includes(x.c)).reduce((a, x) => a + Number(x.a || 0), 0) / 30;
+      if (!today.length) { title = "วันนี้ยังไม่มีรายจ่าย 🎉"; body = "ถ้ามีรายการที่ยังไม่ได้จด แตะเพื่อบันทึก"; }
+      else {
+        const goal = b.dg > 0 && b.dm !== "food" ? b.dg : avg;
+        const mark = goal > 0 ? (v <= goal ? " ✅" : " 🔺") : "";
+        title = "วันนี้ใช้ไป " + baht(v) + " บาท" + mark;
+        const parts = [];
+        if (top) parts.push(top);
+        if (goal > 0) parts.push((b.dg > 0 && b.dm !== "food" ? "เป้า " : "เฉลี่ย ") + baht(goal) + " · " + (v <= goal ? "ต่ำกว่า " + baht(goal - v) : "เกิน " + baht(v - goal)));
+        if (all > v) parts.push("ไม่รวมค่าผ่อน/หนี้ " + baht(all - v));
+        body = parts.join("\n");
+      }
+    }
+  } catch (_) {}
+  await self.registration.showNotification(title, { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "daily-" + t, data: { url: "./" } });
+}
+
 // แจ้งเตือนจากสคริปต์ Google Sheets เมื่อบันทึกสลิป (ไม่มีเนื้อหา — ไปถามรายการล่าสุดเอง)
 async function slipNote() {
   let title = "บันทึกสลิปแล้ว", body = "แตะเพื่อดูในแอพบัญชีครู", url = "./";
@@ -71,6 +121,7 @@ self.addEventListener("push", e => {
   if (!e.data || !e.data.text()) { e.waitUntil(slipNote()); return; }
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch (_) {}
+  if (p.meal === "daily") { e.waitUntil(dailyNote()); return; }
   const meal = MEALS[p.meal] || MEALS.lunch;
   e.waitUntil((async () => {
     let logged = [];

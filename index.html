@@ -439,7 +439,7 @@ function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");mo
   let ch=false;for(const k in months)for(const x of months[k])if(OLD[x.c]){x.c=OLD[x.c];ch=true}if(ch)saveLocal()}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({months,settings}))}catch(e){}mirrorFood()}
 function mirrorFood(){try{if(!("caches" in window))return;const t=today();
-  caches.open("teacher-state").then(c=>c.put("./__budget",new Response(JSON.stringify({ym:ymOf(t),cb:settings.cb||{},spent:catSpent(ymOf(t))}),{headers:{"content-type":"application/json"}}))).catch(()=>{});
+  caches.open("teacher-state").then(c=>c.put("./__budget",new Response(JSON.stringify({ym:ymOf(t),cb:settings.cb||{},spent:catSpent(ymOf(t)),fixed:FIXEDCAT.slice(),dg:(()=>{try{const g=dayGoal(ymOf(t));return g?Math.round(g.v):0}catch(e){return 0}})(),dm:settings.dm||"all",food:CATS.out.filter(c=>isFoodC(c[0])).map(c=>c[0])}),{headers:{"content-type":"application/json"}}))).catch(()=>{});
   const f=(months[ymOf(t)]||[]).filter(x=>x.t==="out"&&x.c===FOOD&&x.d===t).map(x=>({tm:tmOf(x),a:Number(x.a)}));
   caches.open("teacher-state").then(c=>c.put("./__food-today",new Response(JSON.stringify({d:t,f}),{headers:{"content-type":"application/json"}}))).catch(()=>{})}catch(e){}}
 function persist(){saveLocal();scheduleSync()}
