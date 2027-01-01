@@ -1,0 +1,1 @@
+tesseract.js 7.0.0, tesseract.js-core และ tessdata (tha, eng) — Apache License 2.0 https://github.com/naptha/tesseract.js

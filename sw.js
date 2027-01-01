@@ -1,5 +1,5 @@
 // แคชไฟล์ของแอพไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
-const CACHE = "teacher-ledger-v47";
+const CACHE = "teacher-ledger-v48";
 const CORE = ["./", "./index.html", "./salary.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -15,6 +15,15 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate") {
     e.respondWith(fetch(req, {cache: "no-store"}).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(url.pathname.endsWith("salary.html") ? "./salary.html" : "./index.html", c)); return r; })
       .catch(() => caches.match(url.pathname.endsWith("salary.html") ? "./salary.html" : "./index.html")));
+    return;
+  }
+  // ตัวอ่านสลิป: ไฟล์ใหญ่ เก็บแยก ไม่โหลดใหม่ทุกครั้งที่แอพอัปเดต (scan.js เอาของใหม่ก่อน)
+  if (url.origin === location.origin && url.pathname.includes("/ocr/")) {
+    e.respondWith(caches.open("slip-ocr-v1").then(async c => {
+      const fresh = url.pathname.endsWith("scan.js"), hit = await c.match(req);
+      if (hit && !fresh) return hit;
+      try { const r = await fetch(req, fresh ? { cache: "no-store" } : undefined); if (r.ok) c.put(req, r.clone()); return r; } catch (x) { if (hit) return hit; throw x; }
+    }));
     return;
   }
   // ไฟล์อื่นและฟอนต์: ใช้ของในแคชก่อน
