@@ -112,6 +112,12 @@ h2{font-size:19px;margin:18px 0 8px}
 .fm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--rule)}.fm b{flex:1 1 100%}.fm small{color:var(--mut);font-weight:400}
 #joinSheet{font-size:19px;line-height:1.5}#joinSheet h2{font-size:26px;margin:4px 0 10px}#joinSheet ol{padding-left:0;list-style:none;margin:0}#joinSheet li{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px}
 #joinSheet li>i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue);color:var(--bg);font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
+.gsbar{display:flex;gap:6px;margin:2px 0 16px}.gsbar i{flex:1;height:6px;border-radius:3px;background:var(--rule)}.gsbar i.on{background:var(--blue)}
+.gsq{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}.gsq button,.gss button{background:var(--pale);border:2px solid transparent;border-radius:14px;color:var(--ink)}.gsq button{min-height:58px;font-size:20px;font-weight:600}
+.gsq button[aria-pressed=true],.gss button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+.gsf>div{display:flex;gap:8px;align-items:center;border-radius:14px;background:var(--pale);margin-bottom:8px;border:2px solid transparent}.gsf>.on{border-color:var(--blue)}.gsf button{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-height:58px;padding:0 12px;font-size:19px;color:var(--ink)}.gsf i{font-style:normal;display:flex}#joinSheet .gsf .inp{width:120px;min-height:48px;font-size:20px;margin-right:6px;text-align:right}
+.gsday{font-family:Anuphan,sans-serif;font-size:60px;font-weight:700;line-height:1.1;text-align:center;color:var(--blue);margin:6px 0 10px}.gsday small{font-size:22px}
+.gss button{display:flex;align-items:center;gap:8px;width:100%;min-height:60px;padding:0 14px;margin-bottom:8px;text-align:left}.gss b{font-size:19px}.gss span{flex:1;font-size:16px;color:var(--mut)}.gss em{font-style:normal;font-weight:600;font-size:18px}
 #joinSheet .btn{width:100%;min-height:58px;font-size:20px;margin-top:10px}#joinSheet .inp{font-size:24px;min-height:58px}#joinSheet label{display:block;margin:14px 0 6px;font-weight:600}
 .fam a.pay{display:none}
 .easy #setSheet>:not(.ez),.easy .tools,.easy .bal,.easy .pay,.easy #todayBox,.easy #shopWrap,.easy #claimWrap,.easy .hp{display:none}
@@ -205,7 +211,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
     <b id="monLbl">…</b>
     <button class="ico" id="next" aria-label="เดือนถัดไป"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
-  <div class="ezday"><small>วันนี้ใช้ไป</small><b id="ezDay">0</b><small>บาท</small></div>
+  <div class="ezday"><small>วันนี้ใช้ไป</small><b id="ezDay">0</b><small id="ezGoal">บาท</small></div>
   <div class="bal"><small>คงเหลือเดือนนี้</small><div class="num" id="bal">0</div></div>
   <div class="io">
     <div><small>รายรับ</small><span class="num" id="sumIn">0</span></div>
@@ -264,7 +270,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
   <div class="grab ez"></div>
   <h2 class="ez">ตั้งค่า</h2>
   <div id="famWrap" class="hide"><label class="f">ครอบครัว</label>
-  <div class="note" id="famBox"><p style="margin:0 0 8px">ส่งลิงก์ให้คนในบ้านทาง LINE กดครั้งเดียวใช้ได้เลย แต่ละคนมีบัญชีแยกกัน</p>
+  <div class="note" id="famBox"><p style="margin:0 0 8px">ส่งลิงก์ให้คนในบ้านทาง LINE กดครั้งเดียวใช้ได้เลย แต่ละคนมีบัญชีแยกกัน กด “ตั้งค่าให้” ก่อนส่ง เขาจะไม่ต้องกรอกอะไรเลย</p>
     <div id="famList"></div>
     <details style="margin-top:10px"><summary>เพิ่มสมาชิก</summary>
       <input class="inp" id="famName" maxlength="30" placeholder="ชื่อเรียก เช่น แม่" style="margin-top:8px">
@@ -335,6 +341,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
     <input type="file" id="rsFile" accept=".json,application/json" class="hide">
   </div>
   <div class="note" id="storeNote"></div>
+  <button type="button" class="btn ghost ez" id="gsAgain" style="width:100%;margin-top:14px">เริ่มตั้งค่าใหม่ทีละขั้น</button>
   <button type="button" class="btn ghost hide ez" id="easyBtn" style="width:100%;margin-top:14px"></button>
   <div class="acts ez"><button class="btn" id="setDone">เสร็จ</button></div>
 </div>
@@ -551,7 +558,7 @@ $("gsConnect").onclick=async()=>{
   if(u.hostname!=="script.google.com"||!/\/exec$/.test(u.pathname)){toast("ต้องเป็นลิงก์เว็บแอปที่ลงท้ายด้วย /exec");return}
   let k=u.searchParams.get("k");const shared=!!k;
   if(!k){const b=new Uint8Array(24);crypto.getRandomValues(b);k=b64u(b)}
-  const s={url:u.origin+u.pathname,k,base:{},budget:null,at:0};
+  const s={url:u.origin+u.pathname,k,base:{},budget:shared&&!(settings.budget>0)?0:null,at:0};
   $("gsConnect").disabled=true;$("gsConnect").textContent="กำลังเชื่อมต่อ…";
   try{await callGs({op:"hello"},s);sync=s;saveSync();toast(shared?"เชื่อมกับชีตเดิมแล้ว กำลังดึงข้อมูล":"เชื่อมต่อแล้ว กำลังส่งข้อมูลขึ้นชีต");await doSync()}
   catch(e){toast(e.code==="bad_key"?"สคริปต์นี้เชื่อมกับเครื่องอื่นแล้ว ให้วางลิงก์สำหรับคำสั่งลัดจากเครื่องแรกแทน":e.code==="not_setup"?"สคริปต์ยังไม่พร้อม ลองวางลิงก์ใหม่":"เชื่อมต่อไม่ได้ ตรวจว่าตั้งสิทธิ์ ‘ทุกคน’ ตอน Deploy แล้ว")}
@@ -628,7 +635,7 @@ function planBudget(inc,sid){
   if(!(inc>0))return null;const st=styleOf(sid),cb={},spend=Math.floor(inc*(1-st.save)/100)*100;
   const ms=st.hist?histMonths():[],tpl=!ms.length;
   const avg=c=>ms.reduce((s,m)=>s+(catSpent(m)[c]||0),0)/ms.length;
-  const fx=c=>tpl?catSpent(ymOf(today()))[c]||0:Math.max(...ms.map(m=>catSpent(m)[c]||0));
+  const fx=c=>Math.max((settings.fix||{})[c]||0,tpl?catSpent(ymOf(today()))[c]||0:Math.max(...ms.map(m=>catSpent(m)[c]||0)));
   let fixed=0;for(const c of FIXEDCAT){const v=fx(c);if(v){cb[c]=up100(v);fixed+=cb[c]}}
   const room=Math.max(0,spend-fixed);let need=0,want=0,kN=1,kW=1;const alv=[];
   if(tpl){const f=Math.min(1,room/(inc*(1-st.save))),al=st.alloc||[],wT=inc*st.want*f;
@@ -771,7 +778,7 @@ function dayGoal(ym){
   if(foodMode()){const fb=((settings.cb||{})[FOOD]||0)+((settings.cb||{})[COFFEE]||0);if(fb>0)return{v:fb/dim,src:"งบค่ากินเดือนละ "+fmt(fb)};
     if(AVG>0)return{v:AVG,src:"ค่ากินเฉลี่ย 30 วันที่ผ่านมา"};return null}
   if(settings.dg>0)return{v:settings.dg,src:"เป้าที่ตั้งไว้"};
-  if(settings.budget>0){const fx=items(ym).filter(x=>x.t==="out"&&FIXEDCAT.includes(x.c)).reduce((s,x)=>s+Number(x.a),0),v=(settings.budget-fx)/dim;
+  if(settings.budget>0){const sp=catSpent(ym),pl=FAMILY||settings.fix?settings.cb||{}:{},fx=FIXEDCAT.reduce((s,c)=>s+Math.max(sp[c]||0,pl[c]||0),0),v=(settings.budget-fx)/dim;
     if(v>0)return{v,src:"งบเดือนละ "+fmt(settings.budget)+" หักค่าผ่อน/ประกันแล้ว"}}
   if(AVG>0)return{v:AVG,src:"ค่าเฉลี่ย 30 วันที่ผ่านมา"};
   return null}
@@ -828,6 +835,7 @@ function migrateCoffee(){const ch=new Set();
   if(ch.size)persist();return ch.size}
 function render(){SHOPIX=null;migrateCoffee();document.body.classList.toggle("easy",isEasy());document.body.classList.toggle("fam",FAMILY);
   $("ezDay").textContent=fmt(items(ymOf(today())).filter(x=>x.t==="out"&&x.d===today()).reduce((s,x)=>s+Number(x.a),0));
+  {const g=settings.budget>0?dayGoal(ymOf(today())):null;$("ezGoal").textContent="บาท"+(g&&g.v>0?" · ตั้งไว้วันละ "+fmt(Math.floor(g.v)):"")}
   const a=items(cur),i=sum(a,"in"),o=sum(a,"out"),b=i-o;
   $("monLbl").textContent=monName(cur);
   $("bal").textContent=(b<0?"−":"")+fmt(Math.abs(b));
@@ -1067,10 +1075,10 @@ $("catDone").onclick=()=>{$("catSheet").classList.remove("on");
 const famBase=()=>location.origin+location.pathname.replace(/[^\/]*$/,"")+"family/";
 const famLink=k=>famBase()+"?join="+sync.url.split("/").slice(-2)[0]+"."+k+"&openExternalBrowser=1";
 let FAM=[];
-function famUI(){$("famList").innerHTML=FAM.map((m,i)=>`<div class="fm"><b>${esc(m.name)} <small>${m.push?"· เปิดแจ้งเตือนแล้ว":""}</small></b><button type="button" class="btn sm" data-fl="${i}">ส่งลิงก์แอพ</button><button type="button" class="btn sm ghost" data-fs="${i}">คัดลอกลิงก์สลิป</button></div>`).join("")}
+function famUI(){$("famList").innerHTML=FAM.map((m,i)=>`<div class="fm"><b>${esc(m.name)} <small>${m.push?"· เปิดแจ้งเตือนแล้ว":""}</small></b><button type="button" class="btn sm" data-fl="${i}">ส่งลิงก์แอพ</button><button type="button" class="btn sm ghost" data-fg="${i}">ตั้งค่าให้</button><button type="button" class="btn sm ghost" data-fs="${i}">คัดลอกลิงก์สลิป</button></div>`).join("")}
 async function famLoad(){if(FAMILY||!sync||!(sync.me&&sync.me.owner)){$("famWrap").classList.add("hide");return}
   $("famWrap").classList.remove("hide");try{FAM=(await callGs({op:"family"})).members||[];famUI()}catch(e){$("famList").textContent="โหลดรายชื่อไม่สำเร็จ"}}
-$("famList").onclick=async e=>{const l=e.target.closest("[data-fl]"),c=e.target.closest("[data-fs]");
+$("famList").onclick=async e=>{const l=e.target.closest("[data-fl]"),c=e.target.closest("[data-fs]"),g=e.target.closest("[data-fg]");if(g){gsOpen(FAM[g.dataset.fg]);return}
   if(l){const m=FAM[l.dataset.fl],url=famLink(m.k),text="แอพบัญชีบ้านเราของ"+m.name+" กดลิงก์นี้แล้วทำตามที่หน้าจอบอก (ลิงก์ส่วนตัว อย่าส่งต่อ)";
     try{if(navigator.share){await navigator.share({text:text+"\n"+url});return}await navigator.clipboard.writeText(url);toast("คัดลอกลิงก์ของ"+m.name+"แล้ว")}catch(x){if(x&&x.name!=="AbortError")toast("ส่งลิงก์ไม่สำเร็จ")}}
   if(c){const m=FAM[c.dataset.fs];try{await navigator.clipboard.writeText(sync.url+"?k="+m.k);toast("คัดลอกลิงก์สลิปของ"+m.name+"แล้ว")}catch(x){toast("คัดลอกไม่สำเร็จ")}}};
@@ -1078,12 +1086,13 @@ $("famAdd").onclick=async()=>{const name=$("famName").value.trim(),self=$("famSe
   try{FAM=(await callGs({op:"family_add",name,self})).members;$("famName").value=$("famSelf").value="";famUI();toast("เพิ่ม"+name+"แล้ว")}catch(e){toast(e.code==="dup_name"?"มีชื่อนี้แล้ว":"เพิ่มไม่สำเร็จ")}};
 /* ---------- family: member side ---------- */
 const JOINRE=/[?&]join=([\w-]+)\.([\w-]+)/;
-function famDefaults(){const hide=["out|สหกรณ์ออมทรัพย์ครู","out|ช.พ.ค./ช.พ.ส.","out|สื่อการสอน/ห้องเรียน","out|อบรม/พัฒนาตนเอง","out|เงินโรงเรียน","in|เงินโรงเรียน","in|เงินวิทยฐานะ","in|ค่าตอบแทนพิเศษ","in|สอนพิเศษ/รายได้เสริม","in|เงินเบิกคืน","in|ปันผลสหกรณ์"];
-  settings.cats={hide,add:[{t:"in",n:"บำนาญ/เบี้ยยังชีพ",c:"#2e7d32",i:"👵"},{t:"in",n:"เงินจากลูกหลาน",c:"#d81b60",i:"💝"},{t:"in",n:"ขายของ/ค่าจ้าง",c:"#fb8c00",i:"🧺"}]};applyCats();saveLocal()}
+function famCats(){const hide=["out|สหกรณ์ออมทรัพย์ครู","out|ช.พ.ค./ช.พ.ส.","out|สื่อการสอน/ห้องเรียน","out|อบรม/พัฒนาตนเอง","out|เงินโรงเรียน","in|เงินโรงเรียน","in|เงินวิทยฐานะ","in|ค่าตอบแทนพิเศษ","in|สอนพิเศษ/รายได้เสริม","in|เงินเบิกคืน","in|ปันผลสหกรณ์"];
+  return{hide,add:[{t:"in",n:"บำนาญ/เบี้ยยังชีพ",c:"#2e7d32",i:"👵"},{t:"in",n:"เงินจากลูกหลาน",c:"#d81b60",i:"💝"},{t:"in",n:"ขายของ/ค่าจ้าง",c:"#fb8c00",i:"🧺"}]}}
+function famDefaults(){settings.cats=famCats();applyCats();saveLocal()}
 async function joinWith(m){const b=$("joinGo");if(b){b.disabled=true;b.textContent="กำลังเชื่อมต่อ…"}
-  const s={url:"https://script.google.com/macros/s/"+m[1]+"/exec",k:m[2],base:{},budget:null,at:0};
+  const s={url:"https://script.google.com/macros/s/"+m[1]+"/exec",k:m[2],base:{},budget:0,at:0};
   try{const j=await callGs({op:"hello"},s);if(!j.me||j.me.owner)throw 0;s.me=j.me;if(!settings.cats)famDefaults();sync=s;saveSync();await doSync();
-    if(standalone())history.replaceState(null,"",location.pathname);welcome(1)}
+    if(standalone())history.replaceState(null,"",location.pathname);gsStart()}
   catch(e){joinView(e&&e.code==="bad_key"?"ลิงก์นี้ใช้ไม่ได้แล้ว ให้ขอลิงก์ใหม่":"เชื่อมต่อไม่ได้ เช็คอินเทอร์เน็ตแล้วลองอีกครั้ง",m)}}
 function joinView(err,m){const inLine=/\bLine\//i.test(navigator.userAgent);let h;
   if(err)h=`<h2>ยังเข้าไม่ได้</h2><p>${esc(err)}</p>${m?`<button type="button" class="btn" id="joinGo">ลองอีกครั้ง</button>`:""}`;
@@ -1094,18 +1103,46 @@ function joinView(err,m){const inLine=/\bLine\//i.test(navigator.userAgent);let 
   $("joinBody").innerHTML=h;open("joinSheet");
   if($("joinGo"))$("joinGo").onclick=()=>joinWith(m);
   if($("joinPaste"))$("joinPaste").onclick=()=>{const x=JOINRE.exec($("joinTx").value);if(!x){toast("ลิงก์ไม่ถูกต้อง");return}joinView("",x);joinWith(x)}}
-function welcome(n){
-  if(n===1){let st=settings.style||"bal";
-    $("joinBody").innerHTML=`<h2>สวัสดี คุณ${esc((sync.me||{}).name||"")}</h2><label for="welInc">มีรายรับเดือนละเท่าไร</label><input class="inp" id="welInc" inputmode="decimal" placeholder="เช่น 10000" value="${settings.inc||""}"><label>อยากเก็บเงินแบบไหน</label><div class="stl" id="welSt"></div><button type="button" class="btn" id="welGo">ต่อไป</button><button type="button" class="btn ghost" id="welSkip">ข้ามไปก่อน</button>`;
-    const ui=()=>{$("welSt").innerHTML=[["easy","สบายๆ","เก็บ 10%"],["bal","สมดุล","เก็บ 20%"],["saver","เก็บจริงจัง","เก็บ 30%"]].map(x=>`<button type="button" data-st="${x[0]}" aria-pressed="${x[0]===st}"><b style="font-size:19px">${x[1]}</b><span style="font-size:16px">${x[2]}</span></button>`).join("")};ui();
-    $("welSt").onclick=e=>{const b=e.target.closest("[data-st]");if(b){st=b.dataset.st;ui()}};$("welSkip").onclick=()=>welcome(2);
-    $("welGo").onclick=()=>{const v=parseFloat($("welInc").value.replace(/,/g,""))||0;if(!(v>0)){toast("ใส่จำนวนเงินก่อน หรือกดข้าม");return}
-      const r=planBudget(v,st);Object.assign(settings,{inc:v,style:st,budget:r.spend,cb:r.cb});sync.cbDirty=true;saveSync();persist();render();welcome(2)}}
-  else{$("joinBody").innerHTML=`<h2>เปิดการแจ้งเตือน</h2><p>แอพจะเตือนให้จดค่าอาหาร เช้า กลางวัน เย็น และบอกตอน 4 ทุ่มว่าวันนี้ใช้เงินไปเท่าไร</p><p>เมื่อมีข้อความถาม ให้แตะ <b>อนุญาต</b></p><button type="button" class="btn" id="welPush">เปิดการแจ้งเตือน</button><button type="button" class="btn ghost" id="welEnd">ไว้ทีหลัง</button>`;
-    $("welPush").onclick=async()=>{await enablePush();close()};$("welEnd").onclick=close}
-  open("joinSheet")}
-function famBoot(){if(!FAMILY)return;const m=JOINRE.exec(location.search);
-  if(sync){if(m&&standalone())history.replaceState(null,"",location.pathname);return}
+/* ---------- get started: one question per screen ---------- */
+let W=null;
+const GSFIX=["ผ่อนบ้าน/ค่าเช่า","ผ่อนรถ","บัตรเครดิต","เงินกลุ่ม","ประกัน/เงินออม"],gsAmt=()=>FAMILY||W.m?[3000,5000,8000,10000,15000,20000]:[10000,15000,20000,25000,30000,35000,40000,50000,60000];
+const GSST=[["easy","สบายๆ","เก็บ 10%"],["bal","สมดุล","เก็บ 20%"],["saver","เก็บจริงจัง","เก็บ 30%"]];
+const gsNum=v=>Math.max(0,parseFloat(String(v).replace(/,/g,""))||0);
+function gsStart(){if(settings.budget>0){settings.gs=1;saveLocal();W={i:3,ready:true};gsDraw()}else gsOpen()}
+function gsOpen(m){W={i:0,m:m||null,inc:m?0:settings.inc||0,fix:m?{}:{...(settings.fix||{})},st:m||!GSST.some(x=>x[0]===settings.style)?"bal":settings.style};gsDraw()}
+// คิดงบจากคำตอบ ถ้าตั้งให้คนอื่น ต้องไม่ใช้ข้อมูลของเครื่องนี้มาปน
+function gsPlan(st){const ks=settings,km=months;try{settings=W.m?{cats:famCats(),fix:W.fix}:{...ks,fix:W.fix};if(W.m)months={};return planBudget(W.inc,st)}finally{settings=ks;months=km}}
+const gsDay=r=>{const[y,m]=today().split("-").map(Number);return Math.floor((r.spend-r.fixed)/new Date(y,m,0).getDate())};
+function gsEnd(msg){W=null;if($("setSheet").classList.contains("on"))$("joinSheet").classList.remove("on");else close();render();if(msg)toast(msg)}
+function gsDraw(){
+  const who=W.m?W.m.name:(sync&&sync.me||{}).name||"",n=FAMILY?4:3,you=W.m?"คุณ"+who:"";
+  const bar=W.ready?"":`<div class="gsbar">${Array.from({length:n},(_,k)=>`<i class="${k<=W.i?"on":""}"></i>`).join("")}</div>`;
+  let h="";
+  if(W.i===0)h=`<h2>${W.m?"ตั้งค่าให้"+esc(you):"สวัสดี"+(who?" คุณ"+esc(who):"")}</h2><label for="gsInc">${W.m?esc(you):""}มีรายรับเดือนละประมาณเท่าไร</label><div class="gsq">${gsAmt().map(a=>`<button type="button" data-a="${a}" aria-pressed="${a===W.inc}">${fmt(a)}</button>`).join("")}</div><input class="inp" id="gsInc" inputmode="decimal" placeholder="หรือพิมพ์จำนวนเอง" value="${W.inc&&!gsAmt().includes(W.inc)?W.inc:""}"><button type="button" class="btn" data-go="next">ต่อไป</button><button type="button" class="btn ghost" data-go="skip">${W.m?"ยกเลิก":"ข้ามไปก่อน"}</button>`;
+  if(W.i===1)h=`<h2>มีค่าใช้จ่ายประจำไหม</h2><p>แตะเฉพาะที่ต้องจ่ายทุกเดือน</p><div class="gsf">${GSFIX.map(c=>{const on=c in W.fix;return `<div class="${on?"on":""}"><button type="button" data-f="${esc(c)}" aria-pressed="${on}"><i style="color:${color("out",c)}">${icon("out",c,24)}</i>${esc(c)}</button>${on?`<input class="inp" inputmode="decimal" data-v="${esc(c)}" aria-label="${esc(c)} เดือนละกี่บาท" placeholder="กี่บาท" value="${W.fix[c]||""}">`:""}</div>`}).join("")}</div><button type="button" class="btn" data-go="next">${Object.keys(W.fix).length?"ต่อไป":"ไม่มี ไปต่อ"}</button><button type="button" class="btn ghost" data-go="back">ย้อนกลับ</button>`;
+  if(W.i===2){const r=gsPlan(W.st),d=gsDay(r);h=`<h2>${d>0?(W.m?esc(you)+"ใช้ได้วันละ":"ใช้ได้วันละ"):"ค่าใช้จ่ายประจำเกินงบ"}</h2>${d>0?`<div class="gsday">${fmt(d)} <small>บาท</small></div>`:`<p>ลองเลือกเก็บเงินน้อยลง หรือย้อนไปแก้ตัวเลข</p>`}<label>อยากเก็บเงินแบบไหน</label><div class="gss">${GSST.map(([id,nm,sv])=>{const x=gsDay(gsPlan(id));return `<button type="button" data-st="${id}" aria-pressed="${id===W.st}"><b>${nm}</b><span>${sv} (${fmt(W.inc-gsPlan(id).spend)})</span><em>${x>0?"วันละ "+fmt(x):"ไม่พอ"}</em></button>`}).join("")}</div><button type="button" class="btn" data-go="save">${W.m?"บันทึกให้"+esc(you):"ใช้แบบนี้"}</button><button type="button" class="btn ghost" data-go="back">ย้อนกลับ</button>`}
+  if(W.i===3){const g=dayGoal(ymOf(today()));h=`<h2>${W.ready?"สวัสดี คุณ"+esc(who):"อีกนิดเดียว"}</h2>${W.ready&&g&&g.v>0?`<p>ตั้งค่าไว้ให้แล้ว ใช้ได้วันละประมาณ</p><div class="gsday">${fmt(Math.floor(g.v))} <small>บาท</small></div>`:""}<p>ให้แอพเตือนจดค่าอาหาร และบอกยอดที่ใช้ตอน 4 ทุ่มไหม เมื่อมีข้อความถาม ให้แตะ <b>อนุญาต</b></p><button type="button" class="btn" data-go="push">เปิดการแจ้งเตือน</button><button type="button" class="btn ghost" data-go="end">ไว้ทีหลัง</button>`}
+  $("joinBody").innerHTML=bar+h;open("joinSheet");$("joinSheet").scrollTop=0}
+function gsRead(){if($("gsInc")&&$("gsInc").value.trim())W.inc=gsNum($("gsInc").value);for(const i of document.querySelectorAll("#joinBody [data-v]"))W.fix[i.dataset.v]=gsNum(i.value)}
+$("joinBody").addEventListener("input",e=>{if(W&&e.target.id==="gsInc"){W.inc=gsNum(e.target.value);for(const b of document.querySelectorAll(".gsq button"))b.setAttribute("aria-pressed",Number(b.dataset.a)===W.inc)}});
+$("joinBody").addEventListener("click",async e=>{if(!W)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.a){W.inc=Number(d.a);W.i=1;gsDraw();return}
+  if(d.f){gsRead();const add=!(d.f in W.fix);if(add)W.fix[d.f]=0;else delete W.fix[d.f];const y=$("joinSheet").scrollTop;gsDraw();$("joinSheet").scrollTop=y;if(add){const i=[...document.querySelectorAll("#joinBody [data-v]")].find(x=>x.dataset.v===d.f);if(i)i.focus()}return}
+  if(d.st){W.st=d.st;gsDraw();return}
+  if(d.go==="next"){gsRead();if(W.i===0&&!(W.inc>0)){toast("แตะเลือกหรือพิมพ์จำนวนเงินก่อน");return}
+    const miss=W.i===1&&Object.keys(W.fix).find(c=>!(W.fix[c]>0));if(miss){toast("ใส่จำนวนเงินของ"+miss+" หรือแตะซ้ำเพื่อเอาออก");return}W.i++;gsDraw()}
+  else if(d.go==="back"){gsRead();W.i--;gsDraw()}
+  else if(d.go==="skip"){if(W.m){gsEnd();return}settings.gs=1;saveLocal();if(FAMILY&&!gsPushed()){W.i=3;gsDraw()}else gsEnd()}
+  else if(d.go==="save"){const r=gsPlan(W.st);
+    if(W.m){b.disabled=true;b.textContent="กำลังบันทึก…";try{await callGs({op:"sync",ops:[],budget:r.spend,cb:r.cb},{url:sync.url,k:W.m.k});gsEnd("ตั้งค่าให้"+W.m.name+"แล้ว ส่งลิงก์ได้เลย")}catch(x){toast("บันทึกไม่สำเร็จ ลองอีกครั้ง");gsDraw()}return}
+    Object.assign(settings,{inc:W.inc,fix:{...W.fix},style:W.st,budget:r.spend,cb:r.cb,gs:1});if(sync){sync.cbDirty=true;saveSync()}persist();render();
+    if(FAMILY&&!gsPushed()){W.i=3;gsDraw()}else{if($("setSheet").classList.contains("on"))close();gsEnd("พร้อมใช้แล้ว แตะปุ่มแดงเพื่อจดรายการแรก")}}
+  else if(d.go==="push"){b.disabled=true;await enablePush();gsEnd("พร้อมใช้แล้ว แตะปุ่มแดงเพื่อจดรายการแรก")}
+  else if(d.go==="end")gsEnd("พร้อมใช้แล้ว แตะปุ่มแดงเพื่อจดรายการแรก")});
+const gsPushed=()=>"Notification" in window&&Notification.permission==="granted";
+$("gsAgain").onclick=()=>{close();gsOpen()};
+function famBoot(){if(!FAMILY){if(!sync&&!settings.gs&&!(settings.budget>0)&&!allItems().length)gsOpen();return}const m=JOINRE.exec(location.search);
+  if(sync){if(m&&standalone())history.replaceState(null,"",location.pathname);if(!settings.gs&&!(settings.budget>0))gsOpen();return}
   joinView("",m);if(m&&standalone())joinWith(m)}
 $("easyBtn").onclick=()=>{settings.full=!settings.full;persist();render();openSet()};
 function openSet(){styleUI();famLoad();$("easyBtn").classList.toggle("hide",!FAMILY);$("easyBtn").textContent=settings.full?"กลับไปแบบใช้ง่าย":"แสดงแบบเต็ม";pushState();gsState();$("budget").value=settings.budget||"";$("dayGoal").value=settings.dg||"";$("incSet").value=settings.inc||"";
